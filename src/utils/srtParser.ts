@@ -1373,6 +1373,232 @@ export function scaleCuesByFactor(cues: SubtitleCue[], factor: number): Subtitle
   });
 }
 
+export interface AudioCueSyncInfo {
+  cuesSpanSec: number;
+  audioDurationSec: number;
+  deltaSec: number;
+  hasOverlaps: boolean;
+  needsSync: boolean;
+}
+
+/**
+ * Checks whether the current cue timeline diverges noticeably from the effective
+ * audio duration or contains overlapping/inverted cue intervals.
+ */
+export function getAudioCueSyncInfo(
+  cues: SubtitleCue[],
+  effectiveAudioDurationSec: number
+): AudioCueSyncInfo {
+  const safeAudio = Math.max(
+    0.5,
+    Number.isFinite(effectiveAudioDurationSec) ? effectiveAudioDurationSec : 0
+  );
+  if (cues.length === 0) {
+    return {
+      cuesSpanSec: 0,
+      audioDurationSec: Number(safeAudio.toFixed(2)),
+      deltaSec: 0,
+      hasOverlaps: false,
+      needsSync: false,
+    };
+  }
+  const lastEnd = cues.reduce((max, c) => Math.max(max, c.endSec), 0);
+  let hasOverlaps = false;
+  for (let i = 0; i < cues.length; i++) {
+    if (cues[i].endSec <= cues[i].startSec + 0.03) {
+      hasOverlaps = true;
+      break;
+    }
+    if (i > 0 && cues[i].startSec < cues[i - 1].endSec - 0.02) {
+      hasOverlaps = true;
+      break;
+    }
+  }
+  const deltaSec = Number((lastEnd - safeAudio).toFixed(2));
+  const needsSync =
+    hasOverlaps ||
+    Math.abs(deltaSec) > Math.max(0.45, safeAudio * 0.04) ||
+    lastEnd > safeAudio + 0.2;
+
+  return {
+    cuesSpanSec: Number(lastEnd.toFixed(2)),
+    audioDurationSec: Number(safeAudio.toFixed(2)),
+    deltaSec,
+    hasOverlaps,
+    needsSync,
+  };
+}
+
+/**
+ * Re-synchronizes all cues (preserving text, edited wordStyles, custom per-cue
+ * overrides, and relative display pacing) to fit cleanly inside the active speech
+ * region of the audio at the current `voicePlaybackRate`, snapping boundaries to
+ * low-energy silence valleys and remapping per-word timings.
+ */
+export function syncCuesWithAudio(
+  cues: SubtitleCue[],
+  effectiveAudioDurationSec: number,
+  audioEnvelope?: Float32Array | null,
+  voicePlaybackRate = 1
+): SubtitleCue[] {
+  if (cues.length === 0) return cues;
+
+  const safeAudioDur = Math.max(
+    0.8,
+    Number.isFinite(effectiveAudioDurationSec) ? effectiveAudioDurationSec : 12.0
+  );
+  const safeVoiceRate = Math.max(
+    0.5,
+    Math.min(1.5, Number.isFinite(voicePlaybackRate) ? voicePlaybackRate : 1)
+  );
+  const ENV_FPS = 60 * safeVoiceRate;
+
+  let activeStartSec = Math.min(0.12, safeAudioDur * 0.04);
+  let activeEndSec = Math.max(
+    activeStartSec + 0.6,
+    safeAudioDur - Math.min(0.12, safeAudioDur * 0.04)
+  );
+
+  if (audioEnvelope && audioEnvelope.length > 60) {
+    let peak = 0;
+    for (let i = 0; i < audioEnvelope.length; i++) {
+      if (audioEnvelope[i] > peak) peak = audioEnvelope[i];
+    }
+    if (peak > 0.02) {
+      const thresh = Math.max(0.02, peak * 0.08);
+      let firstIdx = 0;
+      while (firstIdx < audioEnvelope.length && audioEnvelope[firstIdx] < thresh) {
+        firstIdx++;
+      }
+      let lastIdx = audioEnvelope.length - 1;
+      while (lastIdx > firstIdx && audioEnvelope[lastIdx] < thresh) {
+        lastIdx--;
+      }
+
+      const detectedStart = Math.max(0, firstIdx / ENV_FPS - 0.1);
+      const detectedEnd = Math.min(safeAudioDur, lastIdx / ENV_FPS + 0.22);
+      if (detectedEnd - detectedStart >= Math.max(0.8, safeAudioDur * 0.35)) {
+        activeStartSec = Math.min(detectedStart, safeAudioDur * 0.4);
+        activeEndSec = Math.max(activeStartSec + 0.6, detectedEnd);
+      }
+    }
+  }
+
+  const N = cues.length;
+  const totalSpan = Math.max(N * 0.08, activeEndSec - activeStartSec);
+
+  const rawDurs = cues.map((c) => {
+    const editedDur = c.endSec - c.startSec;
+    if (Number.isFinite(editedDur) && editedDur >= 0.08) {
+      return editedDur;
+    }
+    const { flatWords } = tokenizeCueText(c.text);
+    const charCount = c.text.replace(/\s+/g, '').length;
+    return Math.max(0.25, 0.35 + flatWords.length * 0.22 + charCount * 0.035);
+  });
+
+  const rawGaps: number[] = [];
+  for (let i = 0; i < N - 1; i++) {
+    const g = cues[i + 1].startSec - cues[i].endSec;
+    rawGaps.push(Number.isFinite(g) && g > 0 ? Math.min(0.35, g) : 0);
+  }
+
+  const totalRawSpan =
+    rawDurs.reduce((s, d) => s + d, 0) + rawGaps.reduce((s, g) => s + g, 0);
+  const scale = totalRawSpan > 0.01 ? totalSpan / totalRawSpan : 1;
+
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let cursor = activeStartSec;
+  for (let i = 0; i < N; i++) {
+    const dur = Math.max(0.06, rawDurs[i] * scale);
+    starts.push(cursor);
+    ends.push(cursor + dur);
+    cursor += dur + (i < N - 1 ? rawGaps[i] * scale : 0);
+  }
+
+  const actualSpan = Math.max(0.08, ends[N - 1] - activeStartSec);
+  if (Math.abs(actualSpan - totalSpan) > 0.01) {
+    const fixScale = totalSpan / actualSpan;
+    for (let i = 0; i < N; i++) {
+      starts[i] = activeStartSec + (starts[i] - activeStartSec) * fixScale;
+      ends[i] = activeStartSec + (ends[i] - activeStartSec) * fixScale;
+    }
+  }
+
+  if (audioEnvelope && audioEnvelope.length > 120 && N > 1) {
+    const minCueDur = Math.max(0.05, Math.min(0.35, (totalSpan / N) * 0.5));
+    const searchRad = Math.min(0.22, (totalSpan / N) * 0.4);
+    for (let i = 0; i < N - 1; i++) {
+      const gap = Math.max(0, starts[i + 1] - ends[i]);
+      const mid = (ends[i] + starts[i + 1]) * 0.5;
+      const leftBound = starts[i] + minCueDur + gap * 0.5;
+      const rightBound = ends[i + 1] - minCueDur - gap * 0.5;
+      if (rightBound <= leftBound) continue;
+
+      const searchFrom = Math.max(leftBound, mid - searchRad);
+      const searchTo = Math.min(rightBound, mid + searchRad);
+      const idxStart = Math.max(0, Math.floor(searchFrom * ENV_FPS));
+      const idxEnd = Math.min(audioEnvelope.length - 1, Math.ceil(searchTo * ENV_FPS));
+
+      let bestIdx = -1;
+      let bestScore = Infinity;
+      for (let k = idxStart; k <= idxEnd; k++) {
+        const distPenalty = Math.abs(k / ENV_FPS - mid) * 0.08;
+        const score = audioEnvelope[k] + distPenalty;
+        if (score < bestScore) {
+          bestScore = score;
+          bestIdx = k;
+        }
+      }
+      if (bestIdx !== -1) {
+        const snappedMid = Math.max(leftBound, Math.min(rightBound, bestIdx / ENV_FPS));
+        ends[i] = snappedMid - gap * 0.5;
+        starts[i + 1] = snappedMid + gap * 0.5;
+      }
+    }
+  }
+
+  const round3 = (n: number) => Math.round(n * 1000) / 1000;
+  let prevEnd = 0;
+  return cues.map((cue, i) => {
+    const s = Math.max(prevEnd, round3(Math.max(0, starts[i])));
+    const minDur = totalSpan / N < 0.25 ? 0.06 : 0.14;
+    const e = round3(Math.max(s + minDur, ends[i]));
+    prevEnd = e;
+
+    let nextWordTimings = cue.wordTimings ?? null;
+    if (nextWordTimings && nextWordTimings.length > 0) {
+      const oldStart = cue.startSec;
+      const oldDur = cue.endSec - cue.startSec;
+      const newDur = e - s;
+      if (Number.isFinite(oldDur) && oldDur > 0.02) {
+        nextWordTimings = nextWordTimings.map((wt) => {
+          const relS = Math.max(0, Math.min(1, (wt.startSec - oldStart) / oldDur));
+          const relE = Math.max(relS, Math.min(1, (wt.endSec - oldStart) / oldDur));
+          const mappedS = round3(s + relS * newDur);
+          const mappedE = round3(Math.max(mappedS + 0.02, Math.min(e, s + relE * newDur)));
+          return { startSec: mappedS, endSec: mappedE };
+        });
+      } else {
+        nextWordTimings = distributeWordTimingsEvenly({
+          ...cue,
+          startSec: s,
+          endSec: e,
+        });
+      }
+    }
+
+    return {
+      ...cue,
+      index: i + 1,
+      startSec: s,
+      endSec: e,
+      wordTimings: nextWordTimings,
+    };
+  });
+}
+
 interface RawWordItem {
   word?: string;
   text?: string;

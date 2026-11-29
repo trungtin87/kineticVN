@@ -4,6 +4,7 @@ import {
   AlignLeft,
   AlignRight,
   BookmarkCheck,
+  Check,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -17,6 +18,7 @@ import {
   Music,
   Palette,
   Play,
+  RefreshCw,
   RotateCcw,
   Scissors,
   Sparkles,
@@ -120,6 +122,10 @@ interface InspectorPanelProps {
   onSplitAllCuesPerWord?: () => void;
   onMergeNextCue?: (cueId: string) => void;
   onChangeVoicePlaybackRate?: (rate: number, coalesceKey?: string) => void;
+  onSyncCuesWithAudio?: () => void;
+  audioSyncNeedsSync?: boolean;
+  audioSyncDeltaSec?: number;
+  justSyncedAudio?: boolean;
   onUpdateTypography: (patch: Partial<TypographyConfig>, coalesceKey?: string) => void;
   onUpdateMotion: (patch: Partial<MotionConfig>, coalesceKey?: string) => void;
   onUpdateBackground: (patch: Partial<BackgroundConfig>, coalesceKey?: string) => void;
@@ -200,6 +206,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onSplitAllCuesPerWord,
   onMergeNextCue,
   onChangeVoicePlaybackRate,
+  onSyncCuesWithAudio,
+  audioSyncNeedsSync = false,
+  audioSyncDeltaSec = 0,
+  justSyncedAudio = false,
   onUpdateTypography,
   onUpdateMotion,
   onUpdateBackground,
@@ -965,6 +975,41 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       />
                     </div>
                   </div>
+
+                  {onSyncCuesWithAudio && cues.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={onSyncCuesWithAudio}
+                      title="Căn chỉnh lại thời gian hiển thị của toàn bộ các câu cho khớp với tốc độ và độ dài Audio hiện tại"
+                      className={`w-full py-1.5 px-2.5 rounded-md border text-[11px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                        justSyncedAudio
+                          ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
+                          : audioSyncNeedsSync
+                          ? 'bg-[#38BDF8]/15 hover:bg-[#38BDF8]/24 border-[#38BDF8]/55 text-[#E0F2FE]'
+                          : 'bg-[#171A21] hover:bg-[#20242E] border-white/10 text-[#D5D9E2]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 truncate">
+                        {justSyncedAudio ? (
+                          <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+                        ) : (
+                          <RefreshCw className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                        )}
+                        <span className="truncate">
+                          {justSyncedAudio
+                            ? 'Đã đồng bộ chữ khớp Audio'
+                            : 'Đồng bộ chữ & âm thanh cho khớp'}
+                        </span>
+                      </span>
+                      {!justSyncedAudio && audioSyncNeedsSync && (
+                        <span className="text-[10px] font-mono-tabular px-1.5 py-px rounded bg-[#38BDF8]/20 text-[#7DD3FC] shrink-0">
+                          {Math.abs(audioSyncDeltaSec) >= 0.1
+                            ? `Lệch ${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`
+                            : 'Khớp lại'}
+                        </span>
+                      )}
+                    </button>
+                  )}
 
                   {/* Per-Word Exact Timestamps Editor */}
                   <div className="bg-[#0E1015] border border-white/8 rounded-md p-2.5 space-y-2">
@@ -2517,6 +2562,41 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     </p>
                   </div>
                 </>
+              )}
+
+              {onSyncCuesWithAudio && cues.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onSyncCuesWithAudio}
+                  title="Tự động cân chỉnh lại toàn bộ thời gian hiển thị chữ cho khớp với tốc độ âm thanh và vùng giọng nói thực tế"
+                  className={`w-full py-2 px-3 rounded-md border text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                    justSyncedAudio
+                      ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
+                      : audioSyncNeedsSync
+                      ? 'bg-[#38BDF8]/18 hover:bg-[#38BDF8]/28 border-[#38BDF8]/65 text-white'
+                      : 'bg-[#171A21] hover:bg-[#20242E] border-white/12 text-[#E2E5EC]'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5 truncate">
+                    {justSyncedAudio ? (
+                      <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+                    ) : (
+                      <RefreshCw className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {justSyncedAudio
+                        ? 'Đã đồng bộ chữ khớp Audio'
+                        : 'Đồng bộ chữ & âm thanh cho khớp'}
+                    </span>
+                  </span>
+                  {!justSyncedAudio && audioSyncNeedsSync && (
+                    <span className="text-[10px] font-mono-tabular px-1.5 py-0.5 rounded bg-[#38BDF8]/25 text-[#BAE6FD] shrink-0">
+                      {Math.abs(audioSyncDeltaSec) >= 0.1
+                        ? `Lệch ${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`
+                        : 'Khớp lại'}
+                    </span>
+                  )}
+                </button>
               )}
 
               {/* Main Voice Volume */}

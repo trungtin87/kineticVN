@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Combine, Scissors } from 'lucide-react';
+import { Check, Combine, RefreshCw, Scissors } from 'lucide-react';
 import { SubtitleCue } from '../types/studio';
 import { formatTimecodeShort } from '../utils/srtParser';
 
@@ -15,6 +15,9 @@ interface TimelineDockProps {
   onUpdateCueTiming: (cueId: string, startSec: number, endSec: number) => void;
   onSplitCue?: (cueId: string) => void;
   onMergeNextCue?: (cueId: string) => void;
+  onSyncCuesWithAudio?: () => void;
+  audioSyncNeedsSync?: boolean;
+  justSyncedAudio?: boolean;
   className?: string;
 }
 
@@ -30,6 +33,9 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
   onUpdateCueTiming,
   onSplitCue,
   onMergeNextCue,
+  onSyncCuesWithAudio,
+  audioSyncNeedsSync = false,
+  justSyncedAudio = false,
   className = '',
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -164,9 +170,9 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
       className={`h-48 lg:h-40 bg-[#111318] lg:border-t border-white/8 px-3 lg:px-4 py-2 flex flex-col justify-between shrink-0 select-none ${className}`}
     >
       {/* Compact Timeline Quick-Action Bar */}
-      {(onSplitCue || onMergeNextCue) && (
+      {(onSplitCue || onMergeNextCue || onSyncCuesWithAudio) && (
         <div className="flex items-center justify-between gap-2 pb-1.5 text-[11px]">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             {onSplitCue && (
               <button
                 type="button"
@@ -189,6 +195,27 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
               >
                 <Combine className="w-3 h-3 text-[#38BDF8]" />
                 <span>Gộp câu sau</span>
+              </button>
+            )}
+            {onSyncCuesWithAudio && cues.length > 0 && (
+              <button
+                type="button"
+                onClick={onSyncCuesWithAudio}
+                title="Đồng bộ toàn bộ chữ và timing khớp với tốc độ và độ dài Audio hiện tại"
+                className={`px-2 py-1 rounded border flex items-center gap-1 cursor-pointer transition-colors ${
+                  justSyncedAudio
+                    ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
+                    : audioSyncNeedsSync
+                    ? 'bg-[#38BDF8]/18 hover:bg-[#38BDF8]/28 border-[#38BDF8]/60 text-[#E0F2FE]'
+                    : 'bg-[#171A21] hover:bg-[#222735] border-white/10 text-[#E2E5EC]'
+                }`}
+              >
+                {justSyncedAudio ? (
+                  <Check className="w-3 h-3 text-[#34D399]" />
+                ) : (
+                  <RefreshCw className="w-3 h-3 text-[#38BDF8]" />
+                )}
+                <span>{justSyncedAudio ? 'Đã khớp Audio' : 'Đồng bộ chữ & Audio'}</span>
               </button>
             )}
           </div>

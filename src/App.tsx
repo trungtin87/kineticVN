@@ -50,6 +50,7 @@ import {
 } from './utils/projectStorage';
 import {
   exportSrt,
+  getAudioCueSyncInfo,
   mergeCues,
   parseSrt,
   parseWordTimestampsJson,
@@ -58,6 +59,7 @@ import {
   splitCueAtTime,
   splitCueAtWordBoundary,
   splitCueIntoSingleWordCues,
+  syncCuesWithAudio,
   tokenizeCueText,
 } from './utils/srtParser';
 import { StyleTemplate } from './utils/styleTemplates';
@@ -150,6 +152,7 @@ export default function App() {
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showSafeGuides, setShowSafeGuides] = useState(true);
+  const [justSyncedAudio, setJustSyncedAudio] = useState(false);
   const [fontsTick, setFontsTick] = useState(0);
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
@@ -162,6 +165,7 @@ export default function App() {
   const rafRef = useRef<number | null>(null);
   const lastFrameTsRef = useRef<number>(0);
   const autosaveReadyRef = useRef(false);
+  const syncBadgeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     isPreviewingSoundscapeRef.current = isPreviewingSoundscape;
@@ -899,7 +903,35 @@ export default function App() {
     setProject(
       (p) => ({
         ...p,
-        cues: p.cues.map((c) => (c.id === cueId ? { ...c, ...patch } : c)),
+        cues: p.cues.map((c) => {
+          if (c.id !== cueId) return c;
+          let nextWordTimings = patch.wordTimings !== undefined ? patch.wordTimings : c.wordTimings;
+          if (
+            patch.wordTimings === undefined &&
+            (patch.startSec !== undefined || patch.endSec !== undefined) &&
+            c.wordTimings &&
+            c.wordTimings.length > 0
+          ) {
+            const oldStart = c.startSec;
+            const oldDur = c.endSec - c.startSec;
+            const newStart = patch.startSec ?? c.startSec;
+            const newEnd = patch.endSec ?? c.endSec;
+            const newDur = newEnd - newStart;
+            if (Number.isFinite(oldDur) && oldDur > 0.02 && Number.isFinite(newDur) && newDur > 0.02) {
+              const round3 = (n: number) => Math.round(n * 1000) / 1000;
+              nextWordTimings = c.wordTimings.map((wt) => {
+                const relS = Math.max(0, Math.min(1, (wt.startSec - oldStart) / oldDur));
+                const relE = Math.max(relS, Math.min(1, (wt.endSec - oldStart) / oldDur));
+                const mappedS = round3(newStart + relS * newDur);
+                const mappedE = round3(
+                  Math.max(mappedS + 0.02, Math.min(newEnd, newStart + relE * newDur))
+                );
+                return { startSec: mappedS, endSec: mappedE };
+              });
+            }
+          }
+          return { ...c, ...patch, wordTimings: nextWordTimings };
+        }),
       }),
       key ? { coalesceKey: key } : undefined
     );
@@ -1014,6 +1046,50 @@ export default function App() {
     },
     [setProject, voicePlaybackRate, audioDurationSec]
   );
+
+  const audioSyncInfo = useMemo(
+    () => getAudioCueSyncInfo(project.cues, effectiveAudioDurationSec),
+    [project.cues, effectiveAudioDurationSec]
+  );
+
+  const handleSyncCuesWithAudio = useCallback(() => {
+    if (project.cues.length === 0) return;
+    const synced = syncCuesWithAudio(
+      project.cues,
+      effectiveAudioDurationSec,
+      audioEnvelope,
+      voicePlaybackRate
+    );
+    setProject((p) => ({
+      ...p,
+      cues: syncCuesWithAudio(
+        p.cues,
+        effectiveAudioDurationSec,
+        audioEnvelope,
+        voicePlaybackRate
+      ),
+    }));
+    const targetCue =
+      (selectedCueId && synced.find((c) => c.id === selectedCueId)) || synced[0] || null;
+    if (targetCue) {
+      seekTo(
+        targetCue.startSec + Math.min(0.25, (targetCue.endSec - targetCue.startSec) * 0.35)
+      );
+    }
+    if (syncBadgeTimerRef.current) window.clearTimeout(syncBadgeTimerRef.current);
+    setJustSyncedAudio(true);
+    syncBadgeTimerRef.current = window.setTimeout(() => {
+      setJustSyncedAudio(false);
+    }, 2400);
+  }, [
+    project.cues,
+    effectiveAudioDurationSec,
+    audioEnvelope,
+    voicePlaybackRate,
+    setProject,
+    selectedCueId,
+    seekTo,
+  ]);
 
   const handleApplyTemplate = (tpl: StyleTemplate) => {
     if (tpl.typography.fontFamily) {
@@ -1478,6 +1554,10 @@ export default function App() {
           audioDurationSec={effectiveAudioDurationSec}
           voicePlaybackRate={voicePlaybackRate}
           onChangeVoicePlaybackRate={handleVoicePlaybackRateChange}
+          onSyncCuesWithAudio={handleSyncCuesWithAudio}
+          audioSyncNeedsSync={audioSyncInfo.needsSync}
+          audioSyncDeltaSec={audioSyncInfo.deltaSec}
+          justSyncedAudio={justSyncedAudio}
           emphasisDefaultColor={project.typography.emphasisColor}
           onSelectCue={(id, shouldSeek) => {
             setSelectedCueId(id);
@@ -1583,6 +1663,10 @@ export default function App() {
           onSplitAllCuesPerWord={handleSplitAllCuesPerWord}
           onMergeNextCue={handleMergeNextCue}
           onChangeVoicePlaybackRate={handleVoicePlaybackRateChange}
+          onSyncCuesWithAudio={handleSyncCuesWithAudio}
+          audioSyncNeedsSync={audioSyncInfo.needsSync}
+          audioSyncDeltaSec={audioSyncInfo.deltaSec}
+          justSyncedAudio={justSyncedAudio}
           onUpdateTypography={(patch: Partial<TypographyConfig>, coalesceKey?: string) => {
             const key = autoCoalesceKey('typo', patch as Record<string, unknown>, coalesceKey);
             setProject(
@@ -1703,6 +1787,9 @@ export default function App() {
               }
               onSplitCue={handleSplitCue}
               onMergeNextCue={handleMergeNextCue}
+              onSyncCuesWithAudio={handleSyncCuesWithAudio}
+              audioSyncNeedsSync={audioSyncInfo.needsSync}
+              justSyncedAudio={justSyncedAudio}
               className="flex-1 h-auto"
             />
           </div>
@@ -1730,6 +1817,9 @@ export default function App() {
         }
         onSplitCue={handleSplitCue}
         onMergeNextCue={handleMergeNextCue}
+        onSyncCuesWithAudio={handleSyncCuesWithAudio}
+        audioSyncNeedsSync={audioSyncInfo.needsSync}
+        justSyncedAudio={justSyncedAudio}
         className="hidden lg:flex"
       />
 

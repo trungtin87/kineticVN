@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Check,
   Combine,
   Download,
   FileText,
@@ -7,6 +8,7 @@ import {
   Highlighter,
   Music,
   Plus,
+  RefreshCw,
   RotateCcw,
   Scissors,
   Search,
@@ -25,6 +27,10 @@ interface CueListPanelProps {
   audioDurationSec: number;
   voicePlaybackRate?: number;
   onChangeVoicePlaybackRate?: (rate: number, coalesceKey?: string) => void;
+  onSyncCuesWithAudio?: () => void;
+  audioSyncNeedsSync?: boolean;
+  audioSyncDeltaSec?: number;
+  justSyncedAudio?: boolean;
   emphasisDefaultColor: string;
   onSelectCue: (cueId: string, seek?: boolean) => void;
   onQuickToggleWord?: (cueId: string, wordIdx: number) => void;
@@ -47,6 +53,10 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
   audioDurationSec,
   voicePlaybackRate = 1,
   onChangeVoicePlaybackRate,
+  onSyncCuesWithAudio,
+  audioSyncNeedsSync = false,
+  audioSyncDeltaSec = 0,
+  justSyncedAudio = false,
   emphasisDefaultColor,
   onSelectCue,
   onQuickToggleWord,
@@ -214,6 +224,41 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
               </button>
             )}
           </div>
+        )}
+
+        {onSyncCuesWithAudio && cues.length > 0 && (
+          <button
+            type="button"
+            onClick={onSyncCuesWithAudio}
+            title="Tự động căn chỉnh toàn bộ thời gian hiển thị chữ khớp với nhịp và độ dài Audio hiện tại"
+            className={`w-full py-1.5 px-2.5 rounded-md border text-[11px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+              justSyncedAudio
+                ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
+                : audioSyncNeedsSync
+                ? 'bg-[#38BDF8]/15 hover:bg-[#38BDF8]/24 border-[#38BDF8]/55 text-[#E0F2FE]'
+                : 'bg-[#171A21] hover:bg-[#20242E] border-white/10 text-[#D5D9E2]'
+            }`}
+          >
+            <span className="flex items-center gap-1.5 truncate">
+              {justSyncedAudio ? (
+                <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+              ) : (
+                <RefreshCw className="w-3 h-3 text-[#38BDF8] shrink-0" />
+              )}
+              <span className="truncate">
+                {justSyncedAudio
+                  ? 'Đã đồng bộ chữ khớp Audio'
+                  : 'Đồng bộ chữ & âm thanh'}
+              </span>
+            </span>
+            {!justSyncedAudio && audioSyncNeedsSync && (
+              <span className="text-[10px] font-mono-tabular px-1.5 py-px rounded bg-[#38BDF8]/20 text-[#7DD3FC] shrink-0">
+                {Math.abs(audioSyncDeltaSec) >= 0.1
+                  ? `Lệch ${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`
+                  : 'Khớp lại'}
+              </span>
+            )}
+          </button>
         )}
       </div>
 
