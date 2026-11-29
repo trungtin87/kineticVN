@@ -905,9 +905,225 @@ export function splitScriptAtCursor(
 }
 
 
+interface SpeechActivityProfile {
+  envFps: number;
+  activeStartSec: number;
+  activeEndSec: number;
+  smoothEnv: Float32Array | null;
+  cumStartIdx: number;
+  cumEndIdx: number;
+  cumMass: Float64Array | null;
+  totalMass: number;
+  timeAtFraction: (frac: number) => number;
+  timeAtSubFraction: (spanStartSec: number, spanEndSec: number, frac: number) => number;
+}
+
+function computeSpokenWordWeight(word: string): number {
+  const cleanLen = word.replace(/[^\p{L}\p{N}]/gu, '').length || word.length;
+  const pauseBoost = /[,.!?;:…]$/.test(word) ? 2.2 : 0;
+  return 1.35 + cleanLen * 0.62 + pauseBoost;
+}
+
+function computeSpokenTextWeight(text: string): number {
+  const { flatWords } = tokenizeCueText(text);
+  if (flatWords.length === 0) return 0.6;
+  const wordSum = flatWords.reduce((s, tok) => s + computeSpokenWordWeight(tok.word), 0);
+  return 0.45 + wordSum * 0.16;
+}
+
+function buildSpeechActivityProfile(
+  safeAudioDur: number,
+  audioEnvelope?: Float32Array | null,
+  voicePlaybackRate = 1
+): SpeechActivityProfile {
+  const safeVoiceRate = Math.max(
+    0.5,
+    Math.min(1.5, Number.isFinite(voicePlaybackRate) ? voicePlaybackRate : 1)
+  );
+  const envFps = 60 * safeVoiceRate;
+
+  let activeStartSec = Math.min(0.12, safeAudioDur * 0.04);
+  let activeEndSec = Math.max(
+    activeStartSec + 0.6,
+    safeAudioDur - Math.min(0.12, safeAudioDur * 0.04)
+  );
+
+  if (!audioEnvelope || audioEnvelope.length < 40) {
+    return {
+      envFps,
+      activeStartSec,
+      activeEndSec,
+      smoothEnv: null,
+      cumStartIdx: 0,
+      cumEndIdx: 0,
+      cumMass: null,
+      totalMass: 1,
+      timeAtFraction: (frac) =>
+        activeStartSec + Math.max(0, Math.min(1, frac)) * (activeEndSec - activeStartSec),
+      timeAtSubFraction: (s, e, frac) => s + Math.max(0, Math.min(1, frac)) * (e - s),
+    };
+  }
+
+  const L = audioEnvelope.length;
+  const smoothEnv = new Float32Array(L);
+  const halfWin = 5; // ~180ms smoothing window
+  for (let i = 0; i < L; i++) {
+    const a = Math.max(0, i - halfWin);
+    const b = Math.min(L - 1, i + halfWin);
+    let sum = 0;
+    for (let k = a; k <= b; k++) sum += audioEnvelope[k];
+    smoothEnv[i] = sum / (b - a + 1);
+  }
+
+  // Estimate noise floor & speech peak via percentiles across smoothed envelope
+  const sampleStep = Math.max(1, Math.floor(L / 400));
+  const samples: number[] = [];
+  for (let i = 0; i < L; i += sampleStep) samples.push(smoothEnv[i]);
+  samples.sort((a, b) => a - b);
+  const noiseFloor = samples[Math.floor(samples.length * 0.14)] ?? 0;
+  const speechPeak = samples[Math.floor(samples.length * 0.98)] ?? 0;
+  const dynRange = Math.max(0.001, speechPeak - noiseFloor);
+  const onsetThresh =
+    speechPeak > 0.025 ? Math.max(0.02, noiseFloor + dynRange * 0.14) : 0.02;
+
+  if (speechPeak > 0.02) {
+    let firstIdx = 0;
+    while (firstIdx < L && smoothEnv[firstIdx] < onsetThresh) firstIdx++;
+    let lastIdx = L - 1;
+    while (lastIdx > firstIdx && smoothEnv[lastIdx] < onsetThresh) lastIdx--;
+
+    const detectedStart = Math.max(0, firstIdx / envFps - 0.08);
+    const detectedEnd = Math.min(safeAudioDur, lastIdx / envFps + 0.18);
+    if (detectedEnd - detectedStart >= Math.max(0.8, safeAudioDur * 0.25)) {
+      activeStartSec = Math.min(detectedStart, safeAudioDur * 0.45);
+      activeEndSec = Math.max(activeStartSec + 0.6, detectedEnd);
+    }
+  }
+
+  const cumStartIdx = Math.max(0, Math.min(L - 1, Math.floor(activeStartSec * envFps)));
+  const cumEndIdx = Math.max(
+    cumStartIdx + 1,
+    Math.min(L - 1, Math.ceil(activeEndSec * envFps))
+  );
+  const spanFrames = Math.max(1, cumEndIdx - cumStartIdx);
+  const cumMass = new Float64Array(spanFrames + 1);
+
+  for (let j = 0; j < spanFrames; j++) {
+    const k = Math.min(L - 1, cumStartIdx + j);
+    const sVal = smoothEnv[k];
+    const rel = Math.max(0, (audioEnvelope[k] - noiseFloor) / dynRange);
+    // Active speech advances voice clock steadily; silence/pauses crawl so gaps stretch naturally
+    const density =
+      sVal >= onsetThresh ? 0.45 + 0.55 * Math.min(1, rel * 1.35) : 0.035;
+    cumMass[j + 1] = cumMass[j] + density;
+  }
+
+  const totalMass = Math.max(1e-6, cumMass[spanFrames]);
+
+  const timeFromCumulativeRange = (
+    idxA: number,
+    idxB: number,
+    fallbackStart: number,
+    fallbackEnd: number,
+    frac: number
+  ): number => {
+    const f = Math.max(0, Math.min(1, frac));
+    if (idxB <= idxA || idxA < 0 || idxB > spanFrames) {
+      return fallbackStart + f * (fallbackEnd - fallbackStart);
+    }
+    const baseMass = cumMass[idxA];
+    const rangeMass = cumMass[idxB] - baseMass;
+    if (rangeMass <= 1e-6) {
+      return fallbackStart + f * (fallbackEnd - fallbackStart);
+    }
+    const target = baseMass + f * rangeMass;
+    let lo = idxA;
+    let hi = idxB;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (cumMass[mid] <= target) lo = mid;
+      else hi = mid;
+    }
+    const segMass = Math.max(1e-9, cumMass[lo + 1] - cumMass[lo]);
+    const localFrac = Math.max(0, Math.min(1, (target - cumMass[lo]) / segMass));
+    const frameTime = (cumStartIdx + lo + localFrac) / envFps;
+    return Math.max(fallbackStart, Math.min(fallbackEnd, frameTime));
+  };
+
+  return {
+    envFps,
+    activeStartSec,
+    activeEndSec,
+    smoothEnv,
+    cumStartIdx,
+    cumEndIdx,
+    cumMass,
+    totalMass,
+    timeAtFraction: (frac) =>
+      timeFromCumulativeRange(0, spanFrames, activeStartSec, activeEndSec, frac),
+    timeAtSubFraction: (s, e, frac) => {
+      const iA = Math.max(0, Math.min(spanFrames - 1, Math.round(s * envFps) - cumStartIdx));
+      const iB = Math.max(iA + 1, Math.min(spanFrames, Math.round(e * envFps) - cumStartIdx));
+      return timeFromCumulativeRange(iA, iB, s, e, frac);
+    },
+  };
+}
+
+function buildAlignedWordTimingsForSpan(
+  text: string,
+  startSec: number,
+  endSec: number,
+  profile: SpeechActivityProfile | null
+): WordTiming[] | null {
+  const { flatWords } = tokenizeCueText(text);
+  const M = flatWords.length;
+  if (M < 2) return null;
+
+  const cueDur = Math.max(0.12, endSec - startSec);
+  const tailPad = Math.min(0.12, cueDur * 0.08);
+  const speakEnd = Math.max(startSec + 0.08, endSec - tailPad);
+  const weights = flatWords.map((tok) => computeSpokenWordWeight(tok.word));
+  const totalW = weights.reduce((s, w) => s + w, 0) || M;
+
+  const round3 = (n: number) => Math.round(n * 1000) / 1000;
+  const wordTimings: WordTiming[] = [];
+  let accW = 0;
+
+  for (let i = 0; i < M; i++) {
+    const startFrac = i === 0 ? 0 : accW / totalW;
+    accW += weights[i];
+    const endFrac = i === M - 1 ? 1 : accW / totalW;
+
+    const rawStart =
+      i === 0
+        ? startSec
+        : profile
+        ? profile.timeAtSubFraction(startSec, speakEnd, startFrac)
+        : startSec + startFrac * (speakEnd - startSec);
+
+    const rawEnd =
+      i === M - 1
+        ? endSec
+        : profile
+        ? profile.timeAtSubFraction(startSec, speakEnd, endFrac)
+        : startSec + endFrac * (speakEnd - startSec);
+
+    const prevEnd = i > 0 ? wordTimings[i - 1].endSec : startSec;
+    const wStart = round3(Math.max(i === 0 ? startSec : prevEnd, Math.min(endSec - 0.03, rawStart)));
+    const wEnd = round3(
+      i === M - 1
+        ? Math.max(wStart + 0.03, endSec)
+        : Math.max(wStart + 0.03, Math.min(endSec - 0.02, rawEnd))
+    );
+    wordTimings.push({ startSec: wStart, endSec: wEnd });
+  }
+
+  return wordTimings;
+}
+
 /**
  * Automatically splits plain-text script lines (1 Enter = 1 cue) and calibrates
- * cue timestamps to match the project's audio duration and energy envelope.
+ * cue & per-word timestamps to match the project's audio duration and voiced energy envelope.
  */
 export function buildTimedCuesFromScript(
   scriptText: string,
@@ -927,12 +1143,7 @@ export function buildTimedCuesFromScript(
 
   const parsedLines = rawLines.map((line) => {
     const { cleanedLine, emphasizedIndices } = parseLineInlineEmphasis(line, emphasisTemplate);
-    const words = cleanedLine.split(/\s+/).filter(Boolean);
-    const wordCount = Math.max(1, words.length);
-    const charCount = cleanedLine.replace(/\s+/g, '').length;
-    const pauseMarks = (cleanedLine.match(/[,.!?;:…]/g) || []).length;
-    // Natural speech weight (base lead + syllables/words + characters + punctuation breaths)
-    const weight = 0.42 + wordCount * 0.24 + charCount * 0.045 + pauseMarks * 0.22;
+    const weight = computeSpokenTextWeight(cleanedLine || line);
     return {
       cleanedLine: cleanedLine || line,
       emphasizedIndices,
@@ -940,78 +1151,50 @@ export function buildTimedCuesFromScript(
     };
   });
 
-  const safeAudioDur = Math.max(2.0, Number.isFinite(audioDurationSec) ? audioDurationSec : 12.0);
-  let activeStartSec = Math.min(0.15, safeAudioDur * 0.05);
-  let activeEndSec = Math.max(activeStartSec + 1.0, safeAudioDur - Math.min(0.15, safeAudioDur * 0.05));
+  const safeAudioDur = Math.max(1.2, Number.isFinite(audioDurationSec) ? audioDurationSec : 12.0);
+  const profile = buildSpeechActivityProfile(safeAudioDur, audioEnvelope, voicePlaybackRate);
+  const { activeStartSec, activeEndSec, envFps, smoothEnv } = profile;
 
-  const safeVoiceRate = Math.max(0.5, Math.min(1.5, Number.isFinite(voicePlaybackRate) ? voicePlaybackRate : 1));
-  const ENV_FPS = 60 * safeVoiceRate;
-  if (audioEnvelope && audioEnvelope.length > 60) {
-    let peak = 0;
-    for (let i = 0; i < audioEnvelope.length; i++) {
-      if (audioEnvelope[i] > peak) peak = audioEnvelope[i];
-    }
-    if (peak > 0.02) {
-      const thresh = Math.max(0.02, peak * 0.08);
-      let firstIdx = 0;
-      while (firstIdx < audioEnvelope.length && audioEnvelope[firstIdx] < thresh) {
-        firstIdx++;
-      }
-      let lastIdx = audioEnvelope.length - 1;
-      while (lastIdx > firstIdx && audioEnvelope[lastIdx] < thresh) {
-        lastIdx--;
-      }
-
-      const detectedStart = Math.max(0, firstIdx / ENV_FPS - 0.12);
-      const detectedEnd = Math.min(safeAudioDur, lastIdx / ENV_FPS + 0.28);
-      if (detectedEnd - detectedStart >= Math.max(1.2, safeAudioDur * 0.35)) {
-        activeStartSec = Math.min(detectedStart, safeAudioDur * 0.4);
-        activeEndSec = Math.max(activeStartSec + 1.0, detectedEnd);
-      }
-    }
-  }
-
-  const totalSpan = Math.max(rawLines.length * 0.35, activeEndSec - activeStartSec);
+  const totalSpan = Math.max(rawLines.length * 0.25, activeEndSec - activeStartSec);
   const totalWeight = parsedLines.reduce((sum, item) => sum + item.weight, 0) || parsedLines.length;
-  const gapSec = totalSpan / parsedLines.length > 0.9 ? 0.05 : 0.0;
+  const gapSec = totalSpan / parsedLines.length > 0.9 ? 0.04 : 0.0;
 
-  // Initial proportional split boundaries
+  // Map cumulative spoken text weight onto cumulative voiced speech curve (stretches across pauses!)
   const boundaries: number[] = [activeStartSec];
   let accWeight = 0;
   for (let i = 0; i < parsedLines.length - 1; i++) {
     accWeight += parsedLines[i].weight;
-    const rawBound = activeStartSec + (accWeight / totalWeight) * totalSpan;
-    boundaries.push(rawBound);
+    boundaries.push(profile.timeAtFraction(accWeight / totalWeight));
   }
-  boundaries.push(activeStartSec + totalSpan);
+  boundaries.push(activeEndSec);
 
-  // Subtle energy-valley snapping so cue transitions fall cleanly between spoken phrases
-  if (audioEnvelope && audioEnvelope.length > 120) {
-    const minCueDur = Math.min(0.45, (totalSpan / parsedLines.length) * 0.55);
+  // Subtle energy-valley snapping so cue transitions land on breath pauses between phrases
+  if (smoothEnv && smoothEnv.length > 120 && parsedLines.length > 1) {
+    const minCueDur = Math.max(0.08, Math.min(0.45, (totalSpan / parsedLines.length) * 0.5));
+    const searchRad = Math.min(0.25, (totalSpan / parsedLines.length) * 0.42);
     for (let i = 1; i < boundaries.length - 1; i++) {
       const b = boundaries[i];
       const leftBound = boundaries[i - 1] + minCueDur;
       const rightBound = boundaries[i + 1] - minCueDur;
       if (rightBound <= leftBound) continue;
 
-      const searchFrom = Math.max(leftBound, b - 0.25);
-      const searchTo = Math.min(rightBound, b + 0.25);
-      const idxStart = Math.max(0, Math.floor(searchFrom * ENV_FPS));
-      const idxEnd = Math.min(audioEnvelope.length - 1, Math.ceil(searchTo * ENV_FPS));
+      const searchFrom = Math.max(leftBound, b - searchRad);
+      const searchTo = Math.min(rightBound, b + searchRad);
+      const idxStart = Math.max(0, Math.floor(searchFrom * envFps));
+      const idxEnd = Math.min(smoothEnv.length - 1, Math.ceil(searchTo * envFps));
 
       let bestIdx = -1;
       let bestScore = Infinity;
       for (let k = idxStart; k <= idxEnd; k++) {
-        // Lightly prefer staying near proportional center while preferring low energy valleys
-        const distPenalty = Math.abs(k / ENV_FPS - b) * 0.08;
-        const score = audioEnvelope[k] + distPenalty;
+        const distPenalty = Math.abs(k / envFps - b) * 0.08;
+        const score = smoothEnv[k] + distPenalty;
         if (score < bestScore) {
           bestScore = score;
           bestIdx = k;
         }
       }
       if (bestIdx !== -1) {
-        boundaries[i] = Math.max(leftBound, Math.min(rightBound, bestIdx / ENV_FPS));
+        boundaries[i] = Math.max(leftBound, Math.min(rightBound, bestIdx / envFps));
       }
     }
   }
@@ -1021,7 +1204,7 @@ export function buildTimedCuesFromScript(
     const rawStart = boundaries[idx];
     const rawEnd = boundaries[idx + 1] - (idx < parsedLines.length - 1 ? gapSec : 0);
     const startSec = Number(rawStart.toFixed(2));
-    const endSec = Number(Math.max(rawStart + 0.25, rawEnd).toFixed(2));
+    const endSec = Number(Math.max(rawStart + 0.16, rawEnd).toFixed(2));
 
     const wordStyles: Record<number, WordStyleOverride> = {};
     for (const wIdx of item.emphasizedIndices) {
@@ -1031,6 +1214,13 @@ export function buildTimedCuesFromScript(
       };
     }
 
+    const wordTimings = buildAlignedWordTimingsForSpan(
+      item.cleanedLine,
+      startSec,
+      endSec,
+      profile
+    );
+
     return {
       id: `cue-script-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
       index: idx + 1,
@@ -1038,6 +1228,7 @@ export function buildTimedCuesFromScript(
       endSec,
       text: item.cleanedLine,
       wordStyles,
+      wordTimings,
     };
   });
 }
@@ -1430,10 +1621,10 @@ export function getAudioCueSyncInfo(
 }
 
 /**
- * Re-synchronizes all cues (preserving text, edited wordStyles, custom per-cue
- * overrides, and relative display pacing) to fit cleanly inside the active speech
- * region of the audio at the current `voicePlaybackRate`, snapping boundaries to
- * low-energy silence valleys and remapping per-word timings.
+ * Re-synchronizes all cues (preserving text, edited wordStyles, and custom per-cue
+ * overrides) to follow the voiced speech energy curve of the audio at the current
+ * `voicePlaybackRate`. Naturally stretches durations and gaps across spoken pauses
+ * and generates per-word `wordTimings` so words never rush ahead of the voice.
  */
 export function syncCuesWithAudio(
   cues: SubtitleCue[],
@@ -1447,154 +1638,163 @@ export function syncCuesWithAudio(
     0.8,
     Number.isFinite(effectiveAudioDurationSec) ? effectiveAudioDurationSec : 12.0
   );
-  const safeVoiceRate = Math.max(
-    0.5,
-    Math.min(1.5, Number.isFinite(voicePlaybackRate) ? voicePlaybackRate : 1)
-  );
-  const ENV_FPS = 60 * safeVoiceRate;
-
-  let activeStartSec = Math.min(0.12, safeAudioDur * 0.04);
-  let activeEndSec = Math.max(
-    activeStartSec + 0.6,
-    safeAudioDur - Math.min(0.12, safeAudioDur * 0.04)
-  );
-
-  if (audioEnvelope && audioEnvelope.length > 60) {
-    let peak = 0;
-    for (let i = 0; i < audioEnvelope.length; i++) {
-      if (audioEnvelope[i] > peak) peak = audioEnvelope[i];
-    }
-    if (peak > 0.02) {
-      const thresh = Math.max(0.02, peak * 0.08);
-      let firstIdx = 0;
-      while (firstIdx < audioEnvelope.length && audioEnvelope[firstIdx] < thresh) {
-        firstIdx++;
-      }
-      let lastIdx = audioEnvelope.length - 1;
-      while (lastIdx > firstIdx && audioEnvelope[lastIdx] < thresh) {
-        lastIdx--;
-      }
-
-      const detectedStart = Math.max(0, firstIdx / ENV_FPS - 0.1);
-      const detectedEnd = Math.min(safeAudioDur, lastIdx / ENV_FPS + 0.22);
-      if (detectedEnd - detectedStart >= Math.max(0.8, safeAudioDur * 0.35)) {
-        activeStartSec = Math.min(detectedStart, safeAudioDur * 0.4);
-        activeEndSec = Math.max(activeStartSec + 0.6, detectedEnd);
-      }
-    }
-  }
+  const profile = buildSpeechActivityProfile(safeAudioDur, audioEnvelope, voicePlaybackRate);
+  const { activeStartSec, activeEndSec, envFps, smoothEnv } = profile;
 
   const N = cues.length;
   const totalSpan = Math.max(N * 0.08, activeEndSec - activeStartSec);
 
-  const rawDurs = cues.map((c) => {
-    const editedDur = c.endSec - c.startSec;
-    if (Number.isFinite(editedDur) && editedDur >= 0.08) {
-      return editedDur;
-    }
-    const { flatWords } = tokenizeCueText(c.text);
-    const charCount = c.text.replace(/\s+/g, '').length;
-    return Math.max(0.25, 0.35 + flatWords.length * 0.22 + charCount * 0.035);
+  const textWeights = cues.map((c) => computeSpokenTextWeight(c.text));
+  const sumTextWeight = textWeights.reduce((s, w) => s + w, 0) || N;
+
+  const editedDurs = cues.map((c) => {
+    const d = c.endSec - c.startSec;
+    return Number.isFinite(d) && d >= 0.08 ? d : 0;
   });
+  const sumEditedDur = editedDurs.reduce((s, d) => s + d, 0);
 
-  const rawGaps: number[] = [];
+  // Blend 75% spoken text weight + 25% edited duration proportion so cramped cues can expand
+  // freely to natural reading cadence while preserving deliberate slow holds.
+  const cueWeights = cues.map((_, i) => {
+    const textShare = textWeights[i] / sumTextWeight;
+    const editedShare =
+      sumEditedDur > 0.1 && editedDurs[i] > 0 ? editedDurs[i] / sumEditedDur : textShare;
+    return 0.75 * textShare + 0.25 * editedShare;
+  });
+  const totalWeight = cueWeights.reduce((s, w) => s + w, 0) || 1;
+
+  // Map cumulative cue weight directly onto the cumulative voiced speech energy profile
+  const boundaries: number[] = [activeStartSec];
+  let accW = 0;
   for (let i = 0; i < N - 1; i++) {
-    const g = cues[i + 1].startSec - cues[i].endSec;
-    rawGaps.push(Number.isFinite(g) && g > 0 ? Math.min(0.35, g) : 0);
+    accW += cueWeights[i];
+    boundaries.push(profile.timeAtFraction(accW / totalWeight));
   }
+  boundaries.push(activeEndSec);
 
-  const totalRawSpan =
-    rawDurs.reduce((s, d) => s + d, 0) + rawGaps.reduce((s, g) => s + g, 0);
-  const scale = totalRawSpan > 0.01 ? totalSpan / totalRawSpan : 1;
-
-  const starts: number[] = [];
-  const ends: number[] = [];
-  let cursor = activeStartSec;
-  for (let i = 0; i < N; i++) {
-    const dur = Math.max(0.06, rawDurs[i] * scale);
-    starts.push(cursor);
-    ends.push(cursor + dur);
-    cursor += dur + (i < N - 1 ? rawGaps[i] * scale : 0);
-  }
-
-  const actualSpan = Math.max(0.08, ends[N - 1] - activeStartSec);
-  if (Math.abs(actualSpan - totalSpan) > 0.01) {
-    const fixScale = totalSpan / actualSpan;
-    for (let i = 0; i < N; i++) {
-      starts[i] = activeStartSec + (starts[i] - activeStartSec) * fixScale;
-      ends[i] = activeStartSec + (ends[i] - activeStartSec) * fixScale;
-    }
-  }
-
-  if (audioEnvelope && audioEnvelope.length > 120 && N > 1) {
+  // Snap inter-cue boundaries gently to nearby quiet breath valleys
+  if (smoothEnv && smoothEnv.length > 120 && N > 1) {
     const minCueDur = Math.max(0.05, Math.min(0.35, (totalSpan / N) * 0.5));
-    const searchRad = Math.min(0.22, (totalSpan / N) * 0.4);
-    for (let i = 0; i < N - 1; i++) {
-      const gap = Math.max(0, starts[i + 1] - ends[i]);
-      const mid = (ends[i] + starts[i + 1]) * 0.5;
-      const leftBound = starts[i] + minCueDur + gap * 0.5;
-      const rightBound = ends[i + 1] - minCueDur - gap * 0.5;
+    const searchRad = Math.min(0.24, (totalSpan / N) * 0.42);
+    for (let i = 1; i < boundaries.length - 1; i++) {
+      const b = boundaries[i];
+      const leftBound = boundaries[i - 1] + minCueDur;
+      const rightBound = boundaries[i + 1] - minCueDur;
       if (rightBound <= leftBound) continue;
 
-      const searchFrom = Math.max(leftBound, mid - searchRad);
-      const searchTo = Math.min(rightBound, mid + searchRad);
-      const idxStart = Math.max(0, Math.floor(searchFrom * ENV_FPS));
-      const idxEnd = Math.min(audioEnvelope.length - 1, Math.ceil(searchTo * ENV_FPS));
+      const searchFrom = Math.max(leftBound, b - searchRad);
+      const searchTo = Math.min(rightBound, b + searchRad);
+      const idxStart = Math.max(0, Math.floor(searchFrom * envFps));
+      const idxEnd = Math.min(smoothEnv.length - 1, Math.ceil(searchTo * envFps));
 
       let bestIdx = -1;
       let bestScore = Infinity;
       for (let k = idxStart; k <= idxEnd; k++) {
-        const distPenalty = Math.abs(k / ENV_FPS - mid) * 0.08;
-        const score = audioEnvelope[k] + distPenalty;
+        const distPenalty = Math.abs(k / envFps - b) * 0.08;
+        const score = smoothEnv[k] + distPenalty;
         if (score < bestScore) {
           bestScore = score;
           bestIdx = k;
         }
       }
       if (bestIdx !== -1) {
-        const snappedMid = Math.max(leftBound, Math.min(rightBound, bestIdx / ENV_FPS));
-        ends[i] = snappedMid - gap * 0.5;
-        starts[i + 1] = snappedMid + gap * 0.5;
+        boundaries[i] = Math.max(leftBound, Math.min(rightBound, bestIdx / envFps));
       }
     }
   }
 
+  const gapSec = totalSpan / N > 0.9 ? 0.04 : 0.0;
   const round3 = (n: number) => Math.round(n * 1000) / 1000;
   let prevEnd = 0;
+
   return cues.map((cue, i) => {
-    const s = Math.max(prevEnd, round3(Math.max(0, starts[i])));
+    const rawS = boundaries[i];
+    const rawE = boundaries[i + 1] - (i < N - 1 ? gapSec : 0);
+    const s = Math.max(prevEnd, round3(Math.max(0, rawS)));
     const minDur = totalSpan / N < 0.25 ? 0.06 : 0.14;
-    const e = round3(Math.max(s + minDur, ends[i]));
+    const e = round3(Math.max(s + minDur, rawE));
     prevEnd = e;
 
-    let nextWordTimings = cue.wordTimings ?? null;
-    if (nextWordTimings && nextWordTimings.length > 0) {
-      const oldStart = cue.startSec;
-      const oldDur = cue.endSec - cue.startSec;
-      const newDur = e - s;
-      if (Number.isFinite(oldDur) && oldDur > 0.02) {
-        nextWordTimings = nextWordTimings.map((wt) => {
-          const relS = Math.max(0, Math.min(1, (wt.startSec - oldStart) / oldDur));
-          const relE = Math.max(relS, Math.min(1, (wt.endSec - oldStart) / oldDur));
-          const mappedS = round3(s + relS * newDur);
-          const mappedE = round3(Math.max(mappedS + 0.02, Math.min(e, s + relE * newDur)));
-          return { startSec: mappedS, endSec: mappedE };
-        });
-      } else {
-        nextWordTimings = distributeWordTimingsEvenly({
-          ...cue,
-          startSec: s,
-          endSec: e,
-        });
-      }
-    }
+    const { flatWords } = tokenizeCueText(cue.text);
+    const alignedWordTimings =
+      flatWords.length >= 2
+        ? buildAlignedWordTimingsForSpan(cue.text, s, e, profile)
+        : null;
 
     return {
       ...cue,
       index: i + 1,
       startSec: s,
       endSec: e,
-      wordTimings: nextWordTimings,
+      wordTimings: alignedWordTimings,
+    };
+  });
+}
+
+/**
+ * Shifts all cues (and their per-word timings) earlier or later by `deltaSec`
+ * without compressing cue durations — useful for matching intro music or breath offsets.
+ */
+export function shiftCuesOffset(cues: SubtitleCue[], deltaSec: number): SubtitleCue[] {
+  if (cues.length === 0 || !Number.isFinite(deltaSec) || Math.abs(deltaSec) < 1e-4) {
+    return cues;
+  }
+  const round3 = (n: number) => Math.round(n * 1000) / 1000;
+  return cues.map((cue) => {
+    const dur = Math.max(0.06, cue.endSec - cue.startSec);
+    const startSec = round3(Math.max(0, cue.startSec + deltaSec));
+    const endSec = round3(Math.max(startSec + dur, cue.endSec + deltaSec));
+    const actualShift = startSec - cue.startSec;
+    const wordTimings = cue.wordTimings
+      ? cue.wordTimings.map((wt) => {
+          const wStart = round3(Math.max(startSec, wt.startSec + actualShift));
+          const wEnd = round3(Math.max(wStart + 0.02, Math.min(endSec, wt.endSec + actualShift)));
+          return { startSec: wStart, endSec: wEnd };
+        })
+      : cue.wordTimings;
+    return {
+      ...cue,
+      startSec,
+      endSec,
+      wordTimings,
+    };
+  });
+}
+
+/**
+ * Stretches or tightens cue durations & inter-word spacing around the first cue's start
+ * by `factor` (e.g. 1.10 stretches word gaps and display durations 10% slower) without
+ * forcing text to rush to fit an arbitrary cap.
+ */
+export function stretchCuesTempo(cues: SubtitleCue[], factor: number): SubtitleCue[] {
+  if (cues.length === 0 || !Number.isFinite(factor) || factor <= 0 || Math.abs(factor - 1) < 1e-4) {
+    return cues;
+  }
+  const anchor = Math.max(0, cues[0].startSec);
+  const round3 = (n: number) => Math.round(n * 1000) / 1000;
+  return cues.map((cue) => {
+    const startSec = round3(Math.max(0, anchor + (cue.startSec - anchor) * factor));
+    const endSec = round3(Math.max(startSec + 0.06, anchor + (cue.endSec - anchor) * factor));
+    const baseTimings =
+      cue.wordTimings && cue.wordTimings.length > 0
+        ? cue.wordTimings
+        : buildAlignedWordTimingsForSpan(cue.text, cue.startSec, cue.endSec, null);
+
+    const wordTimings = baseTimings
+      ? baseTimings.map((wt) => {
+          const wStart = round3(Math.max(startSec, anchor + (wt.startSec - anchor) * factor));
+          const wEnd = round3(
+            Math.max(wStart + 0.02, Math.min(endSec, anchor + (wt.endSec - anchor) * factor))
+          );
+          return { startSec: wStart, endSec: wEnd };
+        })
+      : null;
+
+    return {
+      ...cue,
+      startSec,
+      endSec,
+      wordTimings,
     };
   });
 }

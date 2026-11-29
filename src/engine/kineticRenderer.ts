@@ -1184,12 +1184,35 @@ export function renderKineticScene(
       ctx.restore();
     }
 
+    // Spoken-weight word progression across cue (used when explicit wordTimings are absent)
+    const wordStartFracs: number[] = [];
+    {
+      const wWeights: number[] = [];
+      for (const l of layout.lines) {
+        for (const w of l.words) {
+          const cleanLen =
+            w.displayText.replace(/[^\p{L}\p{N}]/gu, '').length || w.displayText.length;
+          const pauseBoost = /[,.!?;:…]$/.test(w.displayText) ? 2.0 : 0;
+          wWeights.push(1.35 + cleanLen * 0.6 + pauseBoost);
+        }
+      }
+      const sumExceptLast =
+        wWeights.length > 1
+          ? wWeights.slice(0, -1).reduce((acc, v) => acc + v, 0) || 1
+          : 1;
+      let acc = 0;
+      for (let wi = 0; wi < wWeights.length; wi++) {
+        wordStartFracs.push(wWeights.length > 1 ? acc / sumExceptLast : 0);
+        acc += wWeights[wi];
+      }
+    }
+
     // Typewriter progress across entire cue
     const totalChars = layout.lines.reduce(
       (sum, l) => sum + l.words.reduce((ws, w) => ws + w.displayText.length, 0),
       0
     );
-    const typewriterBudget = Math.max(0.25, cueDur * (0.72 / motion.inSpeed));
+    const typewriterBudget = Math.max(0.25, cueDur * 0.86);
     const visibleCharCount = Math.floor(
       clamp01(elapsed / typewriterBudget) * (totalChars + 1)
     );
@@ -1211,16 +1234,19 @@ export function renderKineticScene(
         const word = line.words[wIdx];
         const wordCenterX = cursorX + word.width / 2;
 
-        // Per-word timing: use exact wordTimings if available, else normalized stagger
+        // Per-word timing: use exact wordTimings if available, else spoken-weight stagger across cueDur
         const explicitWordTiming =
           activeCue.wordTimings && word.wordIndex < activeCue.wordTimings.length
             ? activeCue.wordTimings[word.wordIndex]
             : null;
-        const staggerSpan = Math.min(cueDur * 0.65, (0.55 * motion.staggerAmount) / motion.inSpeed);
+        const staggerCoverage = clamp01(motion.staggerAmount * 1.1) * 0.86;
+        const availableStaggerSpan = Math.max(0, cueDur - Math.min(0.22, cueDur * 0.14));
+        const staggerSpan = availableStaggerSpan * staggerCoverage;
+        const wordStartFrac = wordStartFracs[word.wordIndex] ?? 0;
         const wordDelay = explicitWordTiming
           ? Math.max(0, explicitWordTiming.startSec - activeCue.startSec)
           : totalWords > 1
-          ? (word.wordIndex / (totalWords - 1)) * staggerSpan
+          ? wordStartFrac * staggerSpan
           : 0;
         const baseWordAnimDur = Math.max(0.18, 0.36 / motion.inSpeed);
         const wordAnimDur = explicitWordTiming
@@ -1260,7 +1286,7 @@ export function renderKineticScene(
         } else if (preset === 'karaokeSweep') {
           const wordActiveAt = explicitWordTiming
             ? Math.max(0, explicitWordTiming.startSec - activeCue.startSec)
-            : (word.wordIndex / Math.max(1, totalWords)) * (cueDur * 0.82);
+            : wordStartFrac * Math.max(0.15, cueDur * 0.84);
           isKaraokeActive = elapsed >= wordActiveAt;
           const activeElapsed = elapsed - wordActiveAt;
           if (isKaraokeActive) {

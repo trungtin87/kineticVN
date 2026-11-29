@@ -55,10 +55,12 @@ import {
   parseSrt,
   parseWordTimestampsJson,
   scaleCuesByFactor,
+  shiftCuesOffset,
   splitAllCuesIntoSingleWordCues,
   splitCueAtTime,
   splitCueAtWordBoundary,
   splitCueIntoSingleWordCues,
+  stretchCuesTempo,
   syncCuesWithAudio,
   tokenizeCueText,
 } from './utils/srtParser';
@@ -166,6 +168,7 @@ export default function App() {
   const lastFrameTsRef = useRef<number>(0);
   const autosaveReadyRef = useRef(false);
   const syncBadgeTimerRef = useRef<number | null>(null);
+  const voicePlaybackRateRef = useRef(1);
 
   useEffect(() => {
     isPreviewingSoundscapeRef.current = isPreviewingSoundscape;
@@ -182,8 +185,18 @@ export default function App() {
     audioUrlRef.current = url;
 
     if (audioElRef.current) {
-      audioElRef.current.src = url;
-      audioElRef.current.load();
+      const el = audioElRef.current as HTMLAudioElement & {
+        webkitPreservesPitch?: boolean;
+        mozPreservesPitch?: boolean;
+      };
+      const rate = voicePlaybackRateRef.current;
+      el.src = url;
+      el.defaultPlaybackRate = rate;
+      el.playbackRate = rate;
+      el.preservesPitch = true;
+      el.webkitPreservesPitch = true;
+      el.mozPreservesPitch = true;
+      el.load();
     }
 
     try {
@@ -284,6 +297,7 @@ export default function App() {
     0.5,
     Math.min(1.5, project.background.voicePlaybackRate ?? 1)
   );
+  voicePlaybackRateRef.current = voicePlaybackRate;
   const effectiveAudioDurationSec = useMemo(
     () => audioDurationSec / voicePlaybackRate,
     [audioDurationSec, voicePlaybackRate]
@@ -306,6 +320,7 @@ export default function App() {
       el.volume = isMuted
         ? 0
         : Math.max(0, Math.min(1, project.background.voiceVolume));
+      el.defaultPlaybackRate = voicePlaybackRate;
       if (Math.abs(el.playbackRate - voicePlaybackRate) > 0.001) {
         el.playbackRate = voicePlaybackRate;
       }
@@ -1091,6 +1106,34 @@ export default function App() {
     seekTo,
   ]);
 
+  const handleShiftCuesOffset = useCallback(
+    (deltaSec: number) => {
+      if (project.cues.length === 0) return;
+      setProject(
+        (p) => ({
+          ...p,
+          cues: shiftCuesOffset(p.cues, deltaSec),
+        }),
+        { coalesceKey: 'cues-offset-nudge' }
+      );
+    },
+    [project.cues.length, setProject]
+  );
+
+  const handleStretchCuesTempo = useCallback(
+    (factor: number) => {
+      if (project.cues.length === 0) return;
+      setProject(
+        (p) => ({
+          ...p,
+          cues: stretchCuesTempo(p.cues, factor),
+        }),
+        { coalesceKey: 'cues-tempo-stretch' }
+      );
+    },
+    [project.cues.length, setProject]
+  );
+
   const handleApplyTemplate = (tpl: StyleTemplate) => {
     if (tpl.typography.fontFamily) {
       ensureGoogleFontLoaded(tpl.typography.fontFamily);
@@ -1555,6 +1598,8 @@ export default function App() {
           voicePlaybackRate={voicePlaybackRate}
           onChangeVoicePlaybackRate={handleVoicePlaybackRateChange}
           onSyncCuesWithAudio={handleSyncCuesWithAudio}
+          onShiftCuesOffset={handleShiftCuesOffset}
+          onStretchCuesTempo={handleStretchCuesTempo}
           audioSyncNeedsSync={audioSyncInfo.needsSync}
           audioSyncDeltaSec={audioSyncInfo.deltaSec}
           justSyncedAudio={justSyncedAudio}
@@ -1664,6 +1709,8 @@ export default function App() {
           onMergeNextCue={handleMergeNextCue}
           onChangeVoicePlaybackRate={handleVoicePlaybackRateChange}
           onSyncCuesWithAudio={handleSyncCuesWithAudio}
+          onShiftCuesOffset={handleShiftCuesOffset}
+          onStretchCuesTempo={handleStretchCuesTempo}
           audioSyncNeedsSync={audioSyncInfo.needsSync}
           audioSyncDeltaSec={audioSyncInfo.deltaSec}
           justSyncedAudio={justSyncedAudio}

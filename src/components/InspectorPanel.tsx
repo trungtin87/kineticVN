@@ -123,6 +123,8 @@ interface InspectorPanelProps {
   onMergeNextCue?: (cueId: string) => void;
   onChangeVoicePlaybackRate?: (rate: number, coalesceKey?: string) => void;
   onSyncCuesWithAudio?: () => void;
+  onShiftCuesOffset?: (deltaSec: number) => void;
+  onStretchCuesTempo?: (factor: number) => void;
   audioSyncNeedsSync?: boolean;
   audioSyncDeltaSec?: number;
   justSyncedAudio?: boolean;
@@ -207,6 +209,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onMergeNextCue,
   onChangeVoicePlaybackRate,
   onSyncCuesWithAudio,
+  onShiftCuesOffset,
+  onStretchCuesTempo,
   audioSyncNeedsSync = false,
   audioSyncDeltaSec = 0,
   justSyncedAudio = false,
@@ -1009,6 +1013,51 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                         </span>
                       )}
                     </button>
+                  )}
+
+                  {(onStretchCuesTempo || onShiftCuesOffset) && cues.length > 0 && (
+                    <div className="grid grid-cols-4 gap-1">
+                      {onStretchCuesTempo && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onStretchCuesTempo(0.92)}
+                            title="Thu gọn nhịp chữ nhanh hơn 8%"
+                            className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
+                          >
+                            Thu -8%
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onStretchCuesTempo(1.08)}
+                            title="Kéo giãn thời gian giữa các từ & câu chậm lại +8%"
+                            className="py-1 px-1.5 bg-[#171A21] hover:bg-[#38BDF8]/18 border border-[#38BDF8]/30 rounded text-[10px] font-mono-tabular text-[#BAE6FD] hover:text-white cursor-pointer"
+                          >
+                            Giãn +8%
+                          </button>
+                        </>
+                      )}
+                      {onShiftCuesOffset && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onShiftCuesOffset(-0.2)}
+                            title="Dịch toàn bộ chữ sớm hơn 0.2s"
+                            className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
+                          >
+                            -0.2s
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onShiftCuesOffset(0.2)}
+                            title="Dịch toàn bộ chữ trễ hơn 0.2s"
+                            className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
+                          >
+                            +0.2s
+                          </button>
+                        </>
+                      )}
+                    </div>
                   )}
 
                   {/* Per-Word Exact Timestamps Editor */}
@@ -2597,6 +2646,51 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     </span>
                   )}
                 </button>
+              )}
+
+              {(onStretchCuesTempo || onShiftCuesOffset) && cues.length > 0 && (
+                <div className="grid grid-cols-4 gap-1">
+                  {onStretchCuesTempo && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onStretchCuesTempo(0.92)}
+                        title="Thu gọn khoảng cách & nhịp chạy chữ nhanh hơn 8%"
+                        className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
+                      >
+                        Thu -8%
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onStretchCuesTempo(1.08)}
+                        title="Kéo giãn thời gian giữa các từ & câu chậm lại +8%"
+                        className="py-1 px-1.5 bg-[#171A21] hover:bg-[#38BDF8]/18 border border-[#38BDF8]/30 rounded text-[10px] font-mono-tabular text-[#BAE6FD] hover:text-white cursor-pointer"
+                      >
+                        Giãn +8%
+                      </button>
+                    </>
+                  )}
+                  {onShiftCuesOffset && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onShiftCuesOffset(-0.2)}
+                        title="Dịch toàn bộ chữ sớm hơn 0.2s"
+                        className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
+                      >
+                        -0.2s
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onShiftCuesOffset(0.2)}
+                        title="Dịch toàn bộ chữ trễ hơn 0.2s"
+                        className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
+                      >
+                        +0.2s
+                      </button>
+                    </>
+                  )}
+                </div>
               )}
 
               {/* Main Voice Volume */}
