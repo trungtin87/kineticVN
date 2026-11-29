@@ -29,6 +29,7 @@ interface RenderJob {
   bgLoopMode: 'crossfade' | 'pingpong' | 'cut';
   bgCrossfadeSec: number;
   bgPlaybackRate: number;
+  voicePlaybackRate: number;
   voiceVolume: number;
   bgAudioVolume: number;
   bgAudioSource: 'video' | 'custom';
@@ -364,6 +365,10 @@ with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
           rawLoopMode === 'pingpong' || rawLoopMode === 'cut' ? rawLoopMode : 'crossfade';
         const bgCrossfadeSec = Math.max(0.2, Math.min(3.0, Number(req.body.bgCrossfadeSec) || 1.0));
         const bgPlaybackRate = Math.max(0.5, Math.min(1.5, Number(req.body.bgPlaybackRate) || 1.0));
+        const rawVoiceRate = Number(req.body.voicePlaybackRate);
+        const voicePlaybackRate = Number.isFinite(rawVoiceRate)
+          ? Math.max(0.5, Math.min(1.5, rawVoiceRate))
+          : 1.0;
 
         const rawVoiceVol = Number(req.body.voiceVolume);
         const voiceVolume = Number.isFinite(rawVoiceVol)
@@ -400,6 +405,7 @@ with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
           bgLoopMode,
           bgCrossfadeSec,
           bgPlaybackRate,
+          voicePlaybackRate,
           voiceVolume,
           bgAudioVolume,
           bgAudioSource,
@@ -646,8 +652,11 @@ with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
     // Audio filter graph (Voice + Video BG / Custom BG Audio with normalize=0)
     const audioLabels: string[] = [];
     if (voiceInputIdx >= 0) {
+      const voiceRate = Math.max(0.5, Math.min(1.5, job.voicePlaybackRate || 1));
+      const voiceTempoFilter =
+        Math.abs(voiceRate - 1) > 0.005 ? `atempo=${voiceRate.toFixed(4)},` : '';
       filterParts.push(
-        `[${voiceInputIdx}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${job.voiceVolume.toFixed(3)}[avoice]`
+        `[${voiceInputIdx}:a]${voiceTempoFilter}aresample=48000,aformat=channel_layouts=stereo,volume=${job.voiceVolume.toFixed(3)}[avoice]`
       );
       audioLabels.push('[avoice]');
     }

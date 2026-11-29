@@ -131,6 +131,7 @@ export function createDefaultProject(): StudioProject {
       videoLoopMode: 'crossfade',
       videoCrossfadeSec: 1.0,
       videoPlaybackRate: 1.0,
+      voicePlaybackRate: 1.0,
       voiceVolume: 1.0,
       bgAudioVolume: 0.25,
       bgAudioSource: 'video',

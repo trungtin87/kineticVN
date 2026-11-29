@@ -53,8 +53,12 @@ import {
   mergeCues,
   parseSrt,
   parseWordTimestampsJson,
+  scaleCuesByFactor,
+  splitAllCuesIntoSingleWordCues,
   splitCueAtTime,
   splitCueAtWordBoundary,
+  splitCueIntoSingleWordCues,
+  tokenizeCueText,
 } from './utils/srtParser';
 import { StyleTemplate } from './utils/styleTemplates';
 
@@ -272,19 +276,40 @@ export default function App() {
     });
   }, [project.typography.fontFamily, project.cues]);
 
+  const voicePlaybackRate = Math.max(
+    0.5,
+    Math.min(1.5, project.background.voicePlaybackRate ?? 1)
+  );
+  const effectiveAudioDurationSec = useMemo(
+    () => audioDurationSec / voicePlaybackRate,
+    [audioDurationSec, voicePlaybackRate]
+  );
+
   const totalDurationSec = useMemo(() => {
     const lastCue = project.cues.reduce((max, c) => Math.max(max, c.endSec), 0);
-    return Math.max(2, audioDurationSec, lastCue + 0.5);
-  }, [audioDurationSec, project.cues]);
+    return Math.max(2, effectiveAudioDurationSec, lastCue + 0.5);
+  }, [effectiveAudioDurationSec, project.cues]);
 
   useEffect(() => {
-    if (audioElRef.current) {
-      audioElRef.current.muted = isMuted;
-      audioElRef.current.volume = isMuted
+    const el = audioElRef.current as
+      | (HTMLAudioElement & {
+          webkitPreservesPitch?: boolean;
+          mozPreservesPitch?: boolean;
+        })
+      | null;
+    if (el) {
+      el.muted = isMuted;
+      el.volume = isMuted
         ? 0
         : Math.max(0, Math.min(1, project.background.voiceVolume));
+      if (Math.abs(el.playbackRate - voicePlaybackRate) > 0.001) {
+        el.playbackRate = voicePlaybackRate;
+      }
+      el.preservesPitch = true;
+      el.webkitPreservesPitch = true;
+      el.mozPreservesPitch = true;
     }
-  }, [isMuted, project.background.voiceVolume]);
+  }, [isMuted, project.background.voiceVolume, voicePlaybackRate]);
 
   const computeBgLoopFrame = useCallback(
     (t: number) => {
@@ -598,13 +623,24 @@ export default function App() {
     (nextTime: number) => {
       const clamped = Math.max(0, Math.min(totalDurationSec, nextTime));
       setCurrentTimeSec(clamped);
-      if (audioElRef.current && clamped < audioDurationSec) {
-        audioElRef.current.currentTime = clamped;
+      if (audioElRef.current && clamped < effectiveAudioDurationSec) {
+        audioElRef.current.currentTime = Math.min(
+          audioDurationSec,
+          clamped * voicePlaybackRate
+        );
       }
       syncBgVideosAtTime(clamped, isPlaying);
       syncBgAudioAtTime(clamped, isPlaying);
     },
-    [totalDurationSec, audioDurationSec, isPlaying, syncBgVideosAtTime, syncBgAudioAtTime]
+    [
+      totalDurationSec,
+      effectiveAudioDurationSec,
+      audioDurationSec,
+      voicePlaybackRate,
+      isPlaying,
+      syncBgVideosAtTime,
+      syncBgAudioAtTime,
+    ]
   );
 
   useEffect(() => {
@@ -629,9 +665,18 @@ export default function App() {
       setIsPreviewingSoundscape(false);
     }
 
-    const audio = audioElRef.current;
-    if (audio && currentTimeSec < audioDurationSec) {
-      audio.currentTime = currentTimeSec;
+    const audio = audioElRef.current as
+      | (HTMLAudioElement & {
+          webkitPreservesPitch?: boolean;
+          mozPreservesPitch?: boolean;
+        })
+      | null;
+    if (audio && currentTimeSec < effectiveAudioDurationSec) {
+      audio.playbackRate = voicePlaybackRate;
+      audio.preservesPitch = true;
+      audio.webkitPreservesPitch = true;
+      audio.mozPreservesPitch = true;
+      audio.currentTime = Math.min(audioDurationSec, currentTimeSec * voicePlaybackRate);
       audio.play().catch(() => {});
     }
     syncBgVideosAtTime(currentTimeSec, true);
@@ -645,12 +690,13 @@ export default function App() {
 
       setCurrentTimeSec((prev) => {
         let next = prev + dt;
-        if (audio && !audio.paused && !audio.ended && next < audioDurationSec) {
-          next = audio.currentTime;
+        if (audio && !audio.paused && !audio.ended && next < effectiveAudioDurationSec) {
+          next = audio.currentTime / voicePlaybackRate;
         }
         if (next >= totalDurationSec) {
           if (isLooping) {
             if (audio) {
+              audio.playbackRate = voicePlaybackRate;
               audio.currentTime = 0;
               audio.play().catch(() => {});
             }
@@ -676,7 +722,16 @@ export default function App() {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPlaying, isLooping, totalDurationSec, audioDurationSec, syncBgVideosAtTime, syncBgAudioAtTime]);
+  }, [
+    isPlaying,
+    isLooping,
+    totalDurationSec,
+    effectiveAudioDurationSec,
+    audioDurationSec,
+    voicePlaybackRate,
+    syncBgVideosAtTime,
+    syncBgAudioAtTime,
+  ]);
 
   // Keyboard shortcuts effect is mounted below after action handlers are defined.
 
@@ -890,6 +945,76 @@ export default function App() {
     setSelectedCueId(merged.id);
   };
 
+  const handleSplitCuePerWord = (cueId: string) => {
+    const idx = project.cues.findIndex((c) => c.id === cueId);
+    if (idx < 0) return;
+    const targetCue = project.cues[idx];
+    const expanded = splitCueIntoSingleWordCues(targetCue);
+    if (expanded.length <= 1) return;
+    setProject((p) => {
+      const nextCues = [...p.cues];
+      const currentIdx = nextCues.findIndex((c) => c.id === cueId);
+      if (currentIdx < 0) return p;
+      nextCues.splice(currentIdx, 1, ...expanded);
+      return {
+        ...p,
+        cues: nextCues.map((c, i) => ({ ...c, index: i + 1 })),
+      };
+    });
+    setSelectedCueId(expanded[0].id);
+    seekTo(expanded[0].startSec + 0.02);
+  };
+
+  const handleSplitAllCuesPerWord = () => {
+    const anyMultiWord = project.cues.some((c) => tokenizeCueText(c.text).flatWords.length > 1);
+    if (!anyMultiWord) return;
+    const expanded = splitAllCuesIntoSingleWordCues(project.cues);
+    if (expanded.length === 0) return;
+    setProject((p) => ({
+      ...p,
+      cues: expanded,
+    }));
+    setSelectedCueId(expanded[0].id);
+    seekTo(expanded[0].startSec + 0.02);
+  };
+
+  const handleVoicePlaybackRateChange = useCallback(
+    (nextRate: number, coalesceKey = 'voice-playback-rate') => {
+      const clampedNext = Number(Math.max(0.5, Math.min(1.5, nextRate)).toFixed(2));
+      if (Math.abs(voicePlaybackRate - clampedNext) < 0.0001) return;
+      const ratio = voicePlaybackRate / clampedNext;
+
+      setProject(
+        (p) => {
+          const oldRate = Math.max(
+            0.5,
+            Math.min(1.5, p.background.voicePlaybackRate ?? 1)
+          );
+          if (Math.abs(oldRate - clampedNext) < 0.0001) return p;
+          return {
+            ...p,
+            background: { ...p.background, voicePlaybackRate: clampedNext },
+            cues: scaleCuesByFactor(p.cues, oldRate / clampedNext),
+          };
+        },
+        { coalesceKey }
+      );
+
+      setCurrentTimeSec((prevT) => {
+        const scaled = Math.max(0, prevT * ratio);
+        const audio = audioElRef.current;
+        if (audio) {
+          audio.playbackRate = clampedNext;
+          if (scaled < audioDurationSec / clampedNext) {
+            audio.currentTime = Math.min(audioDurationSec, scaled * clampedNext);
+          }
+        }
+        return scaled;
+      });
+    },
+    [setProject, voicePlaybackRate, audioDurationSec]
+  );
+
   const handleApplyTemplate = (tpl: StyleTemplate) => {
     if (tpl.typography.fontFamily) {
       ensureGoogleFontLoaded(tpl.typography.fontFamily);
@@ -1035,8 +1160,9 @@ export default function App() {
   }, [project.cues, selectedCueId]);
 
   const audioEnergy = useMemo(
-    () => sampleAudioEnergy(audioEnvelope, currentTimeSec) + fontsTick * 0,
-    [audioEnvelope, currentTimeSec, fontsTick]
+    () =>
+      sampleAudioEnergy(audioEnvelope, currentTimeSec * voicePlaybackRate) + fontsTick * 0,
+    [audioEnvelope, currentTimeSec, voicePlaybackRate, fontsTick]
   );
 
   const handleChangeSharedEmphasisPreset = useCallback(
@@ -1349,7 +1475,9 @@ export default function App() {
           selectedCueId={selectedCueId}
           currentTimeSec={currentTimeSec}
           audioName={audioName}
-          audioDurationSec={audioDurationSec}
+          audioDurationSec={effectiveAudioDurationSec}
+          voicePlaybackRate={voicePlaybackRate}
+          onChangeVoicePlaybackRate={handleVoicePlaybackRateChange}
           emphasisDefaultColor={project.typography.emphasisColor}
           onSelectCue={(id, shouldSeek) => {
             setSelectedCueId(id);
@@ -1443,12 +1571,18 @@ export default function App() {
           bgVideoName={bgVideoName}
           bgVideoDurationSec={bgVideoDurationSec}
           totalDurationSec={totalDurationSec}
+          rawAudioDurationSec={audioDurationSec}
+          effectiveAudioDurationSec={effectiveAudioDurationSec}
+          voicePlaybackRate={voicePlaybackRate}
           bgAudioName={bgAudioName}
           isPreviewingSoundscape={isPreviewingSoundscape}
           canMergeNextCue={canMergeSelectedCue}
           onUpdateCue={handleUpdateCue}
           onSplitCue={handleSplitCue}
+          onSplitCuePerWord={handleSplitCuePerWord}
+          onSplitAllCuesPerWord={handleSplitAllCuesPerWord}
           onMergeNextCue={handleMergeNextCue}
+          onChangeVoicePlaybackRate={handleVoicePlaybackRateChange}
           onUpdateTypography={(patch: Partial<TypographyConfig>, coalesceKey?: string) => {
             const key = autoCoalesceKey('typo', patch as Record<string, unknown>, coalesceKey);
             setProject(
@@ -1554,6 +1688,7 @@ export default function App() {
               selectedCueId={selectedCueId}
               currentTimeSec={currentTimeSec}
               totalDurationSec={totalDurationSec}
+              audioDurationSec={effectiveAudioDurationSec}
               waveformPeaks={waveformPeaks}
               onSeek={(t) => {
                 setIsPlaying(false);
@@ -1580,6 +1715,7 @@ export default function App() {
         selectedCueId={selectedCueId}
         currentTimeSec={currentTimeSec}
         totalDurationSec={totalDurationSec}
+        audioDurationSec={effectiveAudioDurationSec}
         waveformPeaks={waveformPeaks}
         onSeek={(t) => {
           setIsPlaying(false);
@@ -1654,7 +1790,8 @@ export default function App() {
           isOpen={importOpen}
           cues={project.cues}
           audioName={audioName}
-          audioDurationSec={audioDurationSec}
+          audioDurationSec={effectiveAudioDurationSec}
+          voicePlaybackRate={voicePlaybackRate}
           audioEnvelope={audioEnvelope}
           emphasisTemplate={resolveEmphasisTemplate(sharedEmphasisPreset, project.typography)}
           onClose={() => setImportOpen(false)}

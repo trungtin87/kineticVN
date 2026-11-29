@@ -198,6 +198,7 @@ export interface BackgroundConfig {
   videoLoopMode: VideoLoopMode;
   videoCrossfadeSec: number; // 0.2..3.0
   videoPlaybackRate: number; // 0.5..1.5
+  voicePlaybackRate?: number; // 0.5..1.5 (custom voice speed keeping text synced)
   voiceVolume: number; // 0..1
   bgAudioVolume: number; // 0..1
   bgAudioSource: 'video' | 'custom';

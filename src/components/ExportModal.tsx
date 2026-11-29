@@ -430,6 +430,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       form.append('bgLoopMode', project.background.videoLoopMode);
       form.append('bgCrossfadeSec', String(project.background.videoCrossfadeSec));
       form.append('bgPlaybackRate', String(project.background.videoPlaybackRate));
+      form.append('voicePlaybackRate', String(project.background.voicePlaybackRate ?? 1));
       form.append('voiceVolume', String(project.background.voiceVolume));
       form.append('bgAudioVolume', String(project.background.bgAudioVolume));
       form.append('bgAudioSource', project.background.bgAudioSource);
@@ -535,10 +536,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         batchBytes = 0;
       };
 
+      const voiceRate = Math.max(0.5, Math.min(1.5, project.background.voicePlaybackRate ?? 1));
       for (let i = 0; i < totalFrames; i++) {
         checkNotAborted();
         const t = i / fps;
-        const energy = sampleAudioEnergy(audioEnvelope, t);
+        const energy = sampleAudioEnergy(audioEnvelope, t * voiceRate);
 
         renderKineticScene(ctx, {
           width,

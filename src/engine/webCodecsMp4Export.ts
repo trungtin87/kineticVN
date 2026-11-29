@@ -1,6 +1,7 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { renderKineticScene } from './kineticRenderer';
 import { sampleAudioEnergy } from '../utils/audioEnvelope';
+import { timeStretchAudioBufferWsola } from '../utils/audioTimeStretch';
 import { StudioProject } from '../types/studio';
 
 export interface WebCodecsMp4Params {
@@ -162,9 +163,15 @@ async function mixAudioTracksForExport(params: {
 
   if (!voiceBuf && !bgBuf) return null;
 
+  const voiceRate = Math.max(0.5, Math.min(1.5, project.background.voicePlaybackRate ?? 1));
+
   if (voiceBuf) {
+    const stretchedVoice =
+      Math.abs(voiceRate - 1) > 0.005
+        ? timeStretchAudioBufferWsola(offlineCtx, voiceBuf, voiceRate)
+        : voiceBuf;
     const src = offlineCtx.createBufferSource();
-    src.buffer = voiceBuf;
+    src.buffer = stretchedVoice;
     const gain = offlineCtx.createGain();
     gain.gain.value = project.background.voiceVolume;
     src.connect(gain);
@@ -399,6 +406,8 @@ export async function exportMp4WithWebCodecs(
     const frameDurationUs = Math.round(1_000_000 / fps);
     const keyInterval = Math.max(1, fps * 2);
 
+    const voiceRate = Math.max(0.5, Math.min(1.5, project.background.voicePlaybackRate ?? 1));
+
     for (let i = 0; i < totalFrames; i++) {
       assertNotAborted();
       if (encoderError) throw encoderError;
@@ -410,7 +419,7 @@ export async function exportMp4WithWebCodecs(
       }
 
       const t = i / fps;
-      const energy = sampleAudioEnergy(audioEnvelope, t);
+      const energy = sampleAudioEnergy(audioEnvelope, t * voiceRate);
 
       if (bgVideoObj) {
         const { video } = bgVideoObj;

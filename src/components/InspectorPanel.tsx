@@ -10,6 +10,7 @@ import {
   Combine,
   Crosshair,
   Film,
+  Gauge,
   Highlighter,
   ImagePlus,
   Layers,
@@ -107,12 +108,18 @@ interface InspectorPanelProps {
   bgVideoName: string | null;
   bgVideoDurationSec?: number;
   totalDurationSec?: number;
+  rawAudioDurationSec?: number;
+  effectiveAudioDurationSec?: number;
+  voicePlaybackRate?: number;
   bgAudioName?: string | null;
   isPreviewingSoundscape?: boolean;
   canMergeNextCue?: boolean;
   onUpdateCue: (cueId: string, patch: Partial<SubtitleCue>, coalesceKey?: string) => void;
   onSplitCue?: (cueId: string, splitWordCount?: number) => void;
+  onSplitCuePerWord?: (cueId: string) => void;
+  onSplitAllCuesPerWord?: () => void;
   onMergeNextCue?: (cueId: string) => void;
+  onChangeVoicePlaybackRate?: (rate: number, coalesceKey?: string) => void;
   onUpdateTypography: (patch: Partial<TypographyConfig>, coalesceKey?: string) => void;
   onUpdateMotion: (patch: Partial<MotionConfig>, coalesceKey?: string) => void;
   onUpdateBackground: (patch: Partial<BackgroundConfig>, coalesceKey?: string) => void;
@@ -181,12 +188,18 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   bgVideoName,
   bgVideoDurationSec = 0,
   totalDurationSec = 0,
+  rawAudioDurationSec = 0,
+  effectiveAudioDurationSec = 0,
+  voicePlaybackRate = 1,
   bgAudioName = null,
   isPreviewingSoundscape = false,
   canMergeNextCue = false,
   onUpdateCue,
   onSplitCue,
+  onSplitCuePerWord,
+  onSplitAllCuesPerWord,
   onMergeNextCue,
+  onChangeVoicePlaybackRate,
   onUpdateTypography,
   onUpdateMotion,
   onUpdateBackground,
@@ -862,6 +875,46 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                           <span>Gộp với câu sau</span>
                         </button>
                       )}
+                    </div>
+                  )}
+
+                  {(onSplitCuePerWord || onSplitAllCuesPerWord) && (
+                    <div className="p-2 bg-[#14171E] border border-[#FF5A1F]/25 rounded-md space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                        <span className="font-semibold text-[#E2E5EC] flex items-center gap-1">
+                          <Sparkles className="w-3 h-3 text-[#FF5A1F]" />
+                          <span>Preset tách mỗi từ thành 1 câu</span>
+                        </span>
+                        <span className="text-[10px] text-[#8E95A5]">Giữ nguyên chữ nhấn</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {onSplitCuePerWord && (
+                          <button
+                            type="button"
+                            disabled={!cueSplitInfo || cueSplitInfo.words.length < 2}
+                            onClick={() => onSplitCuePerWord(selectedCue.id)}
+                            title="Cắt từng từ của câu hiện tại thành từng câu riêng, giữ nguyên màu và kiểu nhấn đã chỉnh"
+                            className="px-2 py-1.5 bg-[#1B1F29] hover:bg-[#FF5A1F]/18 disabled:opacity-35 border border-[#FF5A1F]/35 rounded text-[11px] font-medium text-[#FFD0BE] flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                          >
+                            <Scissors className="w-3 h-3 text-[#FF5A1F] shrink-0" />
+                            <span>1 từ / câu (câu này)</span>
+                          </button>
+                        )}
+                        {onSplitAllCuesPerWord && (
+                          <button
+                            type="button"
+                            disabled={
+                              !cues.some((c) => tokenizeCueText(c.text).flatWords.length >= 2)
+                            }
+                            onClick={onSplitAllCuesPerWord}
+                            title="Cắt toàn bộ phụ đề thành mỗi từ 1 câu, bảo toàn mọi từ nhấn và style đã chỉnh"
+                            className="px-2 py-1.5 bg-[#1B1F29] hover:bg-[#38BDF8]/16 disabled:opacity-35 border border-[#38BDF8]/30 rounded text-[11px] font-medium text-[#BAE6FD] flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                          >
+                            <Wand2 className="w-3 h-3 text-[#38BDF8] shrink-0" />
+                            <span>Tất cả → 1 từ/câu</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -2346,6 +2399,148 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </div>
             )}
 
+            {/* Main Voice Tempo & Sync Controls (Always available across all background modes) */}
+            <div className="p-3 bg-[#14171F] border border-[#38BDF8]/25 rounded-md space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-[#E2E5EC] flex items-center gap-1.5">
+                  <Gauge className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <span>Giọng Voice &amp; Giảm nhịp đồng bộ</span>
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono-tabular font-semibold ${
+                      Math.abs(voicePlaybackRate - 1) < 0.005
+                        ? 'bg-white/8 text-[#9BA3B4]'
+                        : voicePlaybackRate < 1
+                        ? 'bg-[#38BDF8]/18 text-[#7DD3FC]'
+                        : 'bg-[#FF5A1F]/18 text-[#FF8C66]'
+                    }`}
+                  >
+                    {voicePlaybackRate.toFixed(2)}x
+                    {Math.abs(voicePlaybackRate - 1) >= 0.005 &&
+                      (voicePlaybackRate < 1
+                        ? ` · Chậm ${Math.round((1 - voicePlaybackRate) * 100)}%`
+                        : ` · Nhanh ${Math.round((voicePlaybackRate - 1) * 100)}%`)}
+                  </span>
+                  {onChangeVoicePlaybackRate && Math.abs(voicePlaybackRate - 1) >= 0.005 && (
+                    <button
+                      type="button"
+                      onClick={() => onChangeVoicePlaybackRate(1, 'voice-rate-reset')}
+                      title="Khôi phục tốc độ gốc 1.00x"
+                      className="p-1 text-[#9BA3B4] hover:text-white bg-white/5 hover:bg-white/10 rounded cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {onChangeVoicePlaybackRate && (
+                <>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0, 1.15].map((presetRate) => {
+                      const active = Math.abs(voicePlaybackRate - presetRate) < 0.006;
+                      return (
+                        <button
+                          key={presetRate}
+                          type="button"
+                          onClick={() =>
+                            onChangeVoicePlaybackRate(presetRate, 'voice-rate-preset')
+                          }
+                          className={`py-1 rounded text-[10.5px] font-mono-tabular border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#38BDF8]/22 border-[#38BDF8] text-white font-semibold'
+                              : 'bg-[#171A21] border-white/8 text-[#9BA3B4] hover:text-white'
+                          }`}
+                        >
+                          {presetRate.toFixed(2)}x
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeVoicePlaybackRate(
+                            Math.max(0.5, voicePlaybackRate - 0.05),
+                            'voice-rate-step'
+                          )
+                        }
+                        title="Giảm nhịp 5%"
+                        className="px-2 py-1 bg-[#171A21] hover:bg-[#20242E] border border-white/10 rounded text-[10.5px] font-mono-tabular text-[#D5D9E2] cursor-pointer shrink-0"
+                      >
+                        -5%
+                      </button>
+                      <input
+                        type="range"
+                        min={0.5}
+                        max={1.5}
+                        step={0.01}
+                        value={voicePlaybackRate}
+                        onChange={(e) =>
+                          onChangeVoicePlaybackRate(Number(e.target.value), 'voice-rate-slider')
+                        }
+                        className="w-full"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeVoicePlaybackRate(
+                            Math.min(1.5, voicePlaybackRate + 0.05),
+                            'voice-rate-step'
+                          )
+                        }
+                        title="Tăng nhịp 5%"
+                        className="px-2 py-1 bg-[#171A21] hover:bg-[#20242E] border border-white/10 rounded text-[10.5px] font-mono-tabular text-[#D5D9E2] cursor-pointer shrink-0"
+                      >
+                        +5%
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-[#8E95A5]">
+                      <span>Chậm 0.50x</span>
+                      {rawAudioDurationSec > 0 && (
+                        <span className="font-mono-tabular text-[#A8B0C0]">
+                          Voice: {formatTimecodeShort(rawAudioDurationSec)} →{' '}
+                          <strong className="text-[#7DD3FC]">
+                            {formatTimecodeShort(effectiveAudioDurationSec)}
+                          </strong>
+                        </span>
+                      )}
+                      <span>Nhanh 1.50x</span>
+                    </div>
+                    <p className="text-[10.5px] text-[#7C8496] leading-snug">
+                      Giữ cao độ giọng tự nhiên &amp; tự động giãn đều toàn bộ chữ, word-timing và
+                      SRT theo nhịp audio mới.
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {/* Main Voice Volume */}
+              <div className="space-y-1 pt-2 border-t border-white/8">
+                <div className="flex items-center justify-between text-[11px] text-[#8E95A5]">
+                  <span>Âm lượng Voice / Audio chính</span>
+                  <span className="font-mono-tabular">
+                    {Math.round(background.voiceVolume * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.02}
+                  value={background.voiceVolume}
+                  onChange={(e) =>
+                    onUpdateBackground({ voiceVolume: Number(e.target.value) })
+                  }
+                  className="w-full"
+                />
+              </div>
+            </div>
+
             {background.mode === 'solid' && (
               <div className="space-y-2.5 pt-2 border-t border-white/8">
                 <label className="flex items-center justify-between bg-[#171A21] border border-white/8 rounded-md px-3 py-2 cursor-pointer">
@@ -2967,27 +3162,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     value={background.bgAudioVolume}
                     onChange={(e) =>
                       onUpdateBackground({ bgAudioVolume: Number(e.target.value) })
-                    }
-                    className="w-full"
-                  />
-                </div>
-
-                {/* Main Voice Volume */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] text-[#8E95A5]">
-                    <span>Âm lượng Voice / Audio chính</span>
-                    <span className="font-mono-tabular">
-                      {Math.round(background.voiceVolume * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.02}
-                    value={background.voiceVolume}
-                    onChange={(e) =>
-                      onUpdateBackground({ voiceVolume: Number(e.target.value) })
                     }
                     className="w-full"
                   />

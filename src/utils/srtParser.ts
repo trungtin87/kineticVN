@@ -913,7 +913,8 @@ export function buildTimedCuesFromScript(
   scriptText: string,
   audioDurationSec: number,
   audioEnvelope?: Float32Array | null,
-  emphasisTemplate?: WordStyleOverride
+  emphasisTemplate?: WordStyleOverride,
+  voicePlaybackRate = 1
 ): SubtitleCue[] {
   const rawLines = scriptText
     .replace(/\r\n/g, '\n')
@@ -943,8 +944,9 @@ export function buildTimedCuesFromScript(
   let activeStartSec = Math.min(0.15, safeAudioDur * 0.05);
   let activeEndSec = Math.max(activeStartSec + 1.0, safeAudioDur - Math.min(0.15, safeAudioDur * 0.05));
 
-  const ENV_FPS = 60;
-  if (audioEnvelope && audioEnvelope.length > ENV_FPS) {
+  const safeVoiceRate = Math.max(0.5, Math.min(1.5, Number.isFinite(voicePlaybackRate) ? voicePlaybackRate : 1));
+  const ENV_FPS = 60 * safeVoiceRate;
+  if (audioEnvelope && audioEnvelope.length > 60) {
     let peak = 0;
     for (let i = 0; i < audioEnvelope.length; i++) {
       if (audioEnvelope[i] > peak) peak = audioEnvelope[i];
@@ -984,7 +986,7 @@ export function buildTimedCuesFromScript(
   boundaries.push(activeStartSec + totalSpan);
 
   // Subtle energy-valley snapping so cue transitions fall cleanly between spoken phrases
-  if (audioEnvelope && audioEnvelope.length > ENV_FPS * 2) {
+  if (audioEnvelope && audioEnvelope.length > 120) {
     const minCueDur = Math.min(0.45, (totalSpan / parsedLines.length) * 0.55);
     for (let i = 1; i < boundaries.length - 1; i++) {
       const b = boundaries[i];
@@ -1229,6 +1231,146 @@ export function mergeCues(first: SubtitleCue, second: SubtitleCue): SubtitleCue 
     wordStyles: mergedStyles,
     wordTimings: mergedTimings,
   };
+}
+
+/**
+ * Splits a multi-word cue into individual 1-word cues, preserving every edited
+ * word style (emphasis, color, style, scale, font, tilt...) mapped to wordIndex 0,
+ * plus exact per-word timings (when present) or natural spoken-weight distribution.
+ */
+export function splitCueIntoSingleWordCues(cue: SubtitleCue): SubtitleCue[] {
+  const { flatWords } = tokenizeCueText(cue.text);
+  const N = flatWords.length;
+  if (N < 2) return [cue];
+
+  const totalDur = Math.max(0.08 * N, cue.endSec - cue.startSec);
+  const hasExactTimings = Boolean(cue.wordTimings && cue.wordTimings.length === N);
+
+  const weights = flatWords.map((tok) => {
+    const cleanLen = tok.word.replace(/[^\p{L}\p{N}]/gu, '').length || tok.word.length;
+    const pauseBoost = /[,.!?;:…]$/.test(tok.word) ? 1.8 : 0;
+    return 1.35 + cleanLen * 0.55 + pauseBoost;
+  });
+  const totalWeight = weights.reduce((sum, w) => sum + w, 0) || N;
+
+  const boundaries: { startSec: number; endSec: number }[] = [];
+  if (hasExactTimings && cue.wordTimings) {
+    for (let i = 0; i < N; i++) {
+      const wt = cue.wordTimings[i];
+      const nextWt = i < N - 1 ? cue.wordTimings[i + 1] : null;
+      const start = Math.max(
+        i === 0 ? cue.startSec : boundaries[i - 1].endSec,
+        wt.startSec
+      );
+      let end = Math.max(start + 0.04, wt.endSec);
+      // Close tiny inter-word silences <= 80ms so rapid 1-word kinetic cards flow seamlessly
+      if (nextWt && nextWt.startSec >= end && nextWt.startSec - end <= 0.08) {
+        end = nextWt.startSec;
+      }
+      if (i === N - 1) {
+        end = Math.max(start + 0.04, cue.endSec);
+      }
+      boundaries.push({
+        startSec: Number(start.toFixed(3)),
+        endSec: Number(end.toFixed(3)),
+      });
+    }
+  } else {
+    let accWeight = 0;
+    let prevTime = cue.startSec;
+    for (let i = 0; i < N; i++) {
+      accWeight += weights[i];
+      const rawEnd =
+        i === N - 1
+          ? cue.startSec + totalDur
+          : cue.startSec + (accWeight / totalWeight) * totalDur;
+      const startSec = Number(prevTime.toFixed(3));
+      const endSec = Number(Math.max(prevTime + 0.04, rawEnd).toFixed(3));
+      boundaries.push({ startSec, endSec });
+      prevTime = endSec;
+    }
+  }
+
+  const stamp = Date.now();
+  const seed = Math.random().toString(36).slice(2, 6);
+
+  return flatWords.map((tok, i) => {
+    const origStyle = cue.wordStyles?.[tok.wordIndex];
+    const nextStyles: Record<number, WordStyleOverride> = origStyle
+      ? { 0: { ...origStyle } }
+      : {};
+    return {
+      ...cue,
+      id: `cue-word-${stamp}-${seed}-${i}`,
+      index: cue.index + i,
+      startSec: boundaries[i].startSec,
+      endSec: boundaries[i].endSec,
+      text: tok.word,
+      wordStyles: nextStyles,
+      wordTimings: null,
+    };
+  });
+}
+
+export function splitAllCuesIntoSingleWordCues(cues: SubtitleCue[]): SubtitleCue[] {
+  const expanded: SubtitleCue[] = [];
+  for (const cue of cues) {
+    expanded.push(...splitCueIntoSingleWordCues(cue));
+  }
+  return expanded.map((c, idx) => ({ ...c, index: idx + 1 }));
+}
+
+/**
+ * Splits a plain-text script (with optional [bracketed emphasis]) so every word
+ * sits on its own line, keeping [word] markers intact on every emphasized word.
+ */
+export function scriptToWordPerLine(text: string): string {
+  const rawLines = text
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .split('\n');
+
+  const outLines: string[] = [];
+  for (const rawLine of rawLines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    const { cleanedLine, emphasizedIndices } = parseLineInlineEmphasis(trimmed);
+    const words = cleanedLine.split(/\s+/).filter(Boolean);
+    const emphSet = new Set(emphasizedIndices);
+    words.forEach((word, idx) => {
+      outLines.push(emphSet.has(idx) ? `[${word}]` : word);
+    });
+  }
+  return outLines.join('\n');
+}
+
+/**
+ * Scales all cue and per-word timestamps by `factor` (used when slowing/speeding voice tempo
+ * so text and voice stay 100% synchronized with sub-millisecond stability).
+ */
+export function scaleCuesByFactor(cues: SubtitleCue[], factor: number): SubtitleCue[] {
+  if (!Number.isFinite(factor) || factor <= 0 || Math.abs(factor - 1) <= 1e-6) {
+    return cues;
+  }
+  const round4 = (n: number) => Math.round(n * 10000) / 10000;
+  return cues.map((cue) => {
+    const startSec = round4(Math.max(0, cue.startSec * factor));
+    const endSec = round4(Math.max(startSec + 0.04, cue.endSec * factor));
+    const wordTimings = cue.wordTimings
+      ? cue.wordTimings.map((wt) => {
+          const wStart = round4(Math.max(0, wt.startSec * factor));
+          const wEnd = round4(Math.max(wStart + 0.02, wt.endSec * factor));
+          return { startSec: wStart, endSec: wEnd };
+        })
+      : cue.wordTimings;
+
+    return {
+      ...cue,
+      startSec,
+      endSec,
+      wordTimings,
+    };
+  });
 }
 
 interface RawWordItem {

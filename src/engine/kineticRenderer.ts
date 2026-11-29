@@ -1222,9 +1222,12 @@ export function renderKineticScene(
           : totalWords > 1
           ? (word.wordIndex / (totalWords - 1)) * staggerSpan
           : 0;
+        const baseWordAnimDur = Math.max(0.18, 0.36 / motion.inSpeed);
         const wordAnimDur = explicitWordTiming
-          ? Math.max(0.14, Math.min(0.4, (explicitWordTiming.endSec - explicitWordTiming.startSec) / motion.inSpeed))
-          : Math.max(0.18, 0.36 / motion.inSpeed);
+          ? Math.max(0.08, Math.min(0.4, (explicitWordTiming.endSec - explicitWordTiming.startSec) / motion.inSpeed))
+          : totalWords === 1 && cueDur < 0.24
+          ? Math.max(0.06, Math.min(baseWordAnimDur, cueDur * 0.72))
+          : baseWordAnimDur;
         const rawProgress = clamp01((elapsed - wordDelay) / wordAnimDur);
 
         // Compute preset-specific transform & styling

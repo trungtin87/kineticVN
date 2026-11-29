@@ -214,10 +214,12 @@ export async function exportWithBrowserWasm(
     const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) throw new Error('Không khởi tạo được Canvas 2D');
 
+    const voiceRate = Math.max(0.5, Math.min(1.5, project.background.voicePlaybackRate ?? 1));
+
     for (let i = 0; i < totalFrames; i++) {
       assertNotAborted();
       const t = i / fps;
-      const energy = sampleAudioEnergy(audioEnvelope, t);
+      const energy = sampleAudioEnergy(audioEnvelope, t * voiceRate);
 
       if (bgVideoObj) {
         const { video } = bgVideoObj;
@@ -306,8 +308,10 @@ export async function exportWithBrowserWasm(
     const audioFilters: string[] = [];
     const audioLabels: string[] = [];
     if (voiceInputIdx >= 0) {
+      const voiceTempoFilter =
+        Math.abs(voiceRate - 1) > 0.005 ? `atempo=${voiceRate.toFixed(4)},` : '';
       audioFilters.push(
-        `[${voiceInputIdx}:a]aresample=48000,volume=${project.background.voiceVolume.toFixed(3)}[avoice]`
+        `[${voiceInputIdx}:a]${voiceTempoFilter}aresample=48000,volume=${project.background.voiceVolume.toFixed(3)}[avoice]`
       );
       audioLabels.push('[avoice]');
     }

@@ -3,9 +3,11 @@ import {
   Combine,
   Download,
   FileText,
+  Gauge,
   Highlighter,
   Music,
   Plus,
+  RotateCcw,
   Scissors,
   Search,
   SlidersHorizontal,
@@ -21,6 +23,8 @@ interface CueListPanelProps {
   currentTimeSec: number;
   audioName: string | null;
   audioDurationSec: number;
+  voicePlaybackRate?: number;
+  onChangeVoicePlaybackRate?: (rate: number, coalesceKey?: string) => void;
   emphasisDefaultColor: string;
   onSelectCue: (cueId: string, seek?: boolean) => void;
   onQuickToggleWord?: (cueId: string, wordIdx: number) => void;
@@ -41,6 +45,8 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
   currentTimeSec,
   audioName,
   audioDurationSec,
+  voicePlaybackRate = 1,
+  onChangeVoicePlaybackRate,
   emphasisDefaultColor,
   onSelectCue,
   onQuickToggleWord,
@@ -126,13 +132,89 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
         </div>
 
         <div className="flex items-center justify-between text-[11px] text-[#8E95A5] pt-0.5">
-          <span className="truncate max-w-[180px]" title={audioName || 'Nhạc mẫu tổng hợp'}>
+          <span className="truncate max-w-[165px]" title={audioName || 'Nhạc mẫu tổng hợp'}>
             {audioName || 'Audio mẫu (112 BPM)'}
           </span>
-          <span className="font-mono-tabular shrink-0">
-            {cues.length} câu · {formatTimecodeShort(audioDurationSec)}
+          <span className="font-mono-tabular shrink-0 flex items-center gap-1.5">
+            {Math.abs(voicePlaybackRate - 1) >= 0.005 && (
+              <span className="px-1 py-px rounded bg-[#38BDF8]/18 text-[#7DD3FC] text-[10px] font-semibold">
+                {voicePlaybackRate.toFixed(2)}x
+              </span>
+            )}
+            <span>
+              {cues.length} câu · {formatTimecodeShort(audioDurationSec)}
+            </span>
           </span>
         </div>
+
+        {onChangeVoicePlaybackRate && (
+          <div className="flex items-center gap-2 pt-1 border-t border-white/6">
+            <span
+              title="Giảm nhịp hoặc tăng tốc giọng Voice nhưng vẫn giữ đồng bộ hoàn toàn với phụ đề"
+              className="flex items-center gap-1 text-[10.5px] text-[#9BA3B4] shrink-0"
+            >
+              <Gauge className="w-3 h-3 text-[#38BDF8]" />
+              <span>Nhịp</span>
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onChangeVoicePlaybackRate(
+                  Math.max(0.5, voicePlaybackRate - 0.05),
+                  'cuepanel-rate-step'
+                )
+              }
+              title="Giảm 5%"
+              className="px-1.5 py-0.5 bg-[#171A21] hover:bg-[#222734] border border-white/10 rounded text-[10px] font-mono-tabular text-[#D5D9E2] cursor-pointer shrink-0"
+            >
+              -
+            </button>
+            <input
+              type="range"
+              min={0.5}
+              max={1.5}
+              step={0.01}
+              value={voicePlaybackRate}
+              onChange={(e) =>
+                onChangeVoicePlaybackRate(Number(e.target.value), 'cuepanel-rate-slider')
+              }
+              aria-label="Nhịp audio voice"
+              className="flex-1 min-w-0"
+            />
+            <button
+              type="button"
+              onClick={() =>
+                onChangeVoicePlaybackRate(
+                  Math.min(1.5, voicePlaybackRate + 0.05),
+                  'cuepanel-rate-step'
+                )
+              }
+              title="Tăng 5%"
+              className="px-1.5 py-0.5 bg-[#171A21] hover:bg-[#222734] border border-white/10 rounded text-[10px] font-mono-tabular text-[#D5D9E2] cursor-pointer shrink-0"
+            >
+              +
+            </button>
+            <span
+              className={`font-mono-tabular text-[10.5px] w-10 text-right shrink-0 ${
+                Math.abs(voicePlaybackRate - 1) >= 0.005
+                  ? 'text-[#7DD3FC] font-semibold'
+                  : 'text-[#9BA3B4]'
+              }`}
+            >
+              {voicePlaybackRate.toFixed(2)}x
+            </span>
+            {Math.abs(voicePlaybackRate - 1) >= 0.005 && (
+              <button
+                type="button"
+                onClick={() => onChangeVoicePlaybackRate(1, 'cuepanel-rate-reset')}
+                title="Về chuẩn 1.00x"
+                className="p-0.5 text-[#8E95A5] hover:text-white cursor-pointer shrink-0"
+              >
+                <RotateCcw className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Search & Add Header */}

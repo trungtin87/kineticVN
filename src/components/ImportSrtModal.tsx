@@ -26,6 +26,7 @@ import {
   getCursorLineInfo,
   parseSrt,
   previewScriptSplitAtCursor,
+  scriptToWordPerLine,
   splitScriptAtCursor,
   stepScriptCursorByWord,
   toggleBracketAtCursor,
@@ -39,6 +40,7 @@ interface ImportSrtModalProps {
   cues: SubtitleCue[];
   audioName?: string | null;
   audioDurationSec: number;
+  voicePlaybackRate?: number;
   audioEnvelope?: Float32Array | null;
   emphasisTemplate?: WordStyleOverride;
   onClose: () => void;
@@ -53,6 +55,7 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
   cues,
   audioName = null,
   audioDurationSec,
+  voicePlaybackRate = 1,
   audioEnvelope = null,
   emphasisTemplate,
   onClose,
@@ -149,9 +152,10 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
         scriptText,
         audioDurationSec,
         audioEnvelope,
-        emphasisTemplate
+        emphasisTemplate,
+        voicePlaybackRate
       ),
-    [scriptText, audioDurationSec, audioEnvelope, emphasisTemplate]
+    [scriptText, audioDurationSec, audioEnvelope, emphasisTemplate, voicePlaybackRate]
   );
 
   // Map current lineIndex to calibratedCue index (skipping any blank lines above cursor)
@@ -512,16 +516,35 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
               </button>
 
               {mode === 'script' && (
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleInsertSplitNewline()}
-                  title="Xuống dòng tách thành câu mới tại con trỏ (tự căn theo ranh giới từ)"
-                  className="px-2 sm:px-2.5 py-1.5 rounded text-xs font-medium bg-[#171A21] hover:bg-[#222733] border border-[#34D399]/35 text-[#E2E5EC] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <CornerDownLeft className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-                  <span className="max-w-[130px] sm:max-w-none truncate">{splitButtonLabel}</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleInsertSplitNewline()}
+                    title="Xuống dòng tách thành câu mới tại con trỏ (Shift+Enter)"
+                    className="px-2 sm:px-2.5 py-1.5 rounded text-xs font-medium bg-[#171A21] hover:bg-[#222733] border border-[#34D399]/35 text-[#E2E5EC] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <CornerDownLeft className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+                    <span className="max-w-[130px] sm:max-w-none truncate">{splitButtonLabel}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      const next = scriptToWordPerLine(scriptText);
+                      if (!next) return;
+                      pendingSelectionRef.current = { start: 0, end: 0, focus: true };
+                      setScriptText(next);
+                      updateSelectionSafe(0, 0, next.length);
+                    }}
+                    title="Tách mỗi từ thành 1 câu riêng biệt (giữ nguyên toàn bộ [nhấn mạnh])"
+                    className="px-2 sm:px-2.5 py-1.5 rounded text-xs font-medium bg-[#171A21] hover:bg-[#222733] border border-[#A78BFA]/40 text-[#DDD6FE] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Scissors className="w-3.5 h-3.5 text-[#A78BFA] shrink-0" />
+                    <span>Mỗi từ 1 câu</span>
+                  </button>
+                </>
               )}
             </div>
 

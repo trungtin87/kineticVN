@@ -8,6 +8,7 @@ interface TimelineDockProps {
   selectedCueId: string | null;
   currentTimeSec: number;
   totalDurationSec: number;
+  audioDurationSec?: number;
   waveformPeaks: Float32Array | null;
   onSeek: (timeSec: number) => void;
   onSelectCue: (cueId: string) => void;
@@ -22,6 +23,7 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
   selectedCueId,
   currentTimeSec,
   totalDurationSec,
+  audioDurationSec,
   waveformPeaks,
   onSeek,
   onSelectCue,
@@ -73,17 +75,26 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
     const barCount = Math.min(width / 2.5, waveformPeaks.length);
     const step = width / barCount;
     const midY = height / 2;
+    const waveSpanDur = Math.max(0.2, audioDurationSec ?? safeDur);
 
     for (let i = 0; i < barCount; i++) {
-      const peakIdx = Math.floor((i / barCount) * waveformPeaks.length);
+      const timeAtBar = (i / barCount) * safeDur;
+      const x = i * step;
+      if (timeAtBar > waveSpanDur) {
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.fillRect(x, midY - 1, Math.max(1.5, step - 1), 2);
+        continue;
+      }
+      const peakIdx = Math.min(
+        waveformPeaks.length - 1,
+        Math.floor((timeAtBar / waveSpanDur) * waveformPeaks.length)
+      );
       const amp = waveformPeaks[peakIdx] || 0;
       const barH = Math.max(2, amp * (height - 6));
-      const x = i * step;
-      const timeAtBar = (i / barCount) * safeDur;
       ctx.fillStyle = timeAtBar <= currentTimeSec ? 'rgba(255, 90, 31, 0.72)' : 'rgba(148, 163, 184, 0.35)';
       ctx.fillRect(x, midY - barH / 2, Math.max(1.5, step - 1), barH);
     }
-  }, [waveformPeaks, currentTimeSec, safeDur]);
+  }, [waveformPeaks, currentTimeSec, safeDur, audioDurationSec]);
 
   const timeFromClientX = (clientX: number): number => {
     const rect = trackRef.current?.getBoundingClientRect();
