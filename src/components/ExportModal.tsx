@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { taoTenFileXuatTheoThuTu } from '../utils/tenFileXuat';
+import { useHopThoai } from '../hooks/useHopThoai';
 import { AlertTriangle, CheckCircle2, Download, ExternalLink, Film, Layers, Loader2, X } from 'lucide-react';
 import {
   ASPECT_RATIOS,
+  AspectRatioId,
   ExportFormat,
   ExportResolution,
   StudioProject,
@@ -31,6 +34,14 @@ function getExportDimensions(
   const width = Math.round((base.width * scale) / 2) * 2;
   const height = Math.round((base.height * scale) / 2) * 2;
   return { width, height };
+}
+
+// "ten_h264.mp4" + "9:16" -> "ten_h264_9x16.mp4"
+function themTiLeVaoTen(tenTep: string, tiLe: AspectRatioId): string {
+  const viTriDau = tenTep.lastIndexOf('.');
+  const phanTen = viTriDau > 0 ? tenTep.slice(0, viTriDau) : tenTep;
+  const phanMoRong = viTriDau > 0 ? tenTep.slice(viTriDau) : '';
+  return `${phanTen}_${tiLe.replace(':', 'x')}${phanMoRong}`;
 }
 
 const INLINE_ASSET_LIMIT_BYTES = 8 * 1024 * 1024;
@@ -90,7 +101,7 @@ function packFrameBatch(frames: { index: number; data: Uint8Array }[]): Uint8Arr
 
 export const ExportModal: React.FC<ExportModalProps> = ({
   isOpen,
-  project,
+  project: duAnGoc,
   audioFile,
   bgVideoFile,
   bgAudioFile = null,
@@ -98,7 +109,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   audioEnvelope,
   onClose,
 }) => {
+  const project = duAnGoc;
   const [format, setFormat] = useState<ExportFormat>('mp4');
+  // Các tỉ lệ khung hình xuất thêm cùng lúc (ngoài tỉ lệ của dự án)
+  const [tiLeXuatThem, setTiLeXuatThem] = useState<AspectRatioId[]>([]);
+  const [tienDoLo, setTienDoLo] = useState<{ viTri: number; tong: number; tiLe: AspectRatioId } | null>(null);
   const [resolution, setResolution] = useState<ExportResolution>('1080p');
   const [fps, setFps] = useState<24 | 30 | 60>(30);
   const [includeBackground, setIncludeBackground] = useState(
@@ -136,6 +151,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       abortCtrlRef.current?.abort();
     };
   }, []);
+
+  const khungRef = useRef<HTMLDivElement>(null);
+  useHopThoai(isOpen, phase === 'rendering' || phase === 'encoding' ? null : onClose, khungRef);
 
   if (!isOpen) return null;
 
@@ -197,7 +215,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const triggerBlobSave = (url: string, filename: string) => {
     const a = document.createElement('a');
     a.href = url;
-    a.download = filename;
+    a.download = taoTenFileXuatTheoThuTu(filename);
     a.style.display = 'none';
     document.body.appendChild(a);
     a.click();
@@ -286,7 +304,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     abortCtrlRef.current?.abort();
   };
 
-  const startExport = async () => {
+  const startExport = async (
+    tuyChon?: { duAn?: StudioProject; tuDongTai?: boolean }
+  ): Promise<boolean> => {
+    // Ghi đè dự án (đổi tỉ lệ khung hình) khi xuất hàng loạt; mặc định dùng dự án gốc
+    const project = tuyChon?.duAn ?? duAnGoc;
+    const { width, height } = getExportDimensions(project.aspectRatio, resolution);
+    let thanhCong = false;
     const ctrl = new AbortController();
     abortCtrlRef.current = ctrl;
     const { signal } = ctrl;
@@ -365,7 +389,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 fileSize: wcResult.blob.size,
                 mime: wcResult.blob.type,
               });
-              return;
+              thanhCong = true;
+              if (tuyChon?.tuDongTai) triggerBlobSave(blobUrl, themTiLeVaoTen(wcResult.filename, project.aspectRatio));
+              return true;
             }
           } catch (wcErr) {
             if (wcErr instanceof DOMException && wcErr.name === 'AbortError') {
@@ -408,7 +434,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           fileSize: result.blob.size,
           mime: result.blob.type,
         });
-        return;
+        thanhCong = true;
+        if (tuyChon?.tuDongTai) triggerBlobSave(blobUrl, themTiLeVaoTen(result.filename, project.aspectRatio));
+        return true;
       }
 
       const useServerVideoComposite =
@@ -629,6 +657,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             fileSize: st.fileSize || 0,
             mime: format === 'prores4444' ? 'video/quicktime' : 'video/mp4',
           });
+          thanhCong = true;
           break;
         }
       }
@@ -647,13 +676,41 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         abortCtrlRef.current = null;
       }
     }
+    return thanhCong;
+  };
+
+  // Xuất lần lượt nhiều tỉ lệ khung hình; mỗi file tự tải về ngay khi xong
+  const batDauXuatNhieuTiLe = async () => {
+    const danhSach: AspectRatioId[] = [
+      duAnGoc.aspectRatio,
+      ...tiLeXuatThem.filter((tiLe) => tiLe !== duAnGoc.aspectRatio),
+    ];
+    if (danhSach.length <= 1) {
+      await startExport();
+      return;
+    }
+    for (let i = 0; i < danhSach.length; i++) {
+      setTienDoLo({ viTri: i + 1, tong: danhSach.length, tiLe: danhSach[i] });
+      const ok = await startExport({
+        duAn: { ...duAnGoc, aspectRatio: danhSach[i] },
+        tuDongTai: true,
+      });
+      if (!ok) break; // lỗi hoặc người dùng hủy thì dừng cả lô
+    }
+    setTienDoLo(null);
   };
 
   const isBusy = phase === 'rendering' || phase === 'encoding';
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <div className="w-full max-w-xl bg-[#14171F] border border-white/12 rounded-lg overflow-hidden shadow-2xl">
+      <div
+        ref={khungRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Xuất video thành phẩm"
+        className="w-full max-w-xl bg-[#14171F] border border-white/12 rounded-lg overflow-hidden shadow-2xl"
+      >
         <div className="px-5 py-3.5 border-b border-white/8 flex items-center justify-between">
           <h3 className="font-display text-sm font-semibold text-[#F4F5F7]">
             Xuất Video Thành Phẩm
@@ -662,6 +719,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <button
               type="button"
               onClick={onClose}
+              aria-label="Đóng hộp thoại xuất"
+              title="Đóng"
               className="p-1 text-[#8E95A5] hover:text-white rounded cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -780,6 +839,44 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <option value="cues">Hết câu phụ đề</option>
               </select>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[11px] text-[#8E95A5]">
+              Xuất thêm tỉ lệ khung hình (tự tải từng file khi xong)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(ASPECT_RATIOS) as AspectRatioId[])
+                .filter((tiLe) => tiLe !== duAnGoc.aspectRatio)
+                .map((tiLe) => {
+                  const dangChon = tiLeXuatThem.includes(tiLe);
+                  return (
+                    <button
+                      key={tiLe}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() =>
+                        setTiLeXuatThem((cu) =>
+                          cu.includes(tiLe) ? cu.filter((x) => x !== tiLe) : [...cu, tiLe]
+                        )
+                      }
+                      aria-pressed={dangChon}
+                      className={`px-2.5 py-1.5 rounded border text-xs cursor-pointer transition-colors disabled:opacity-50 ${
+                        dangChon
+                          ? 'bg-[#FF5A1F]/15 border-[#FF5A1F] text-[#FF8A5C]'
+                          : 'bg-[#171A21] border-white/10 text-[#C5CAD6] hover:border-white/25'
+                      }`}
+                    >
+                      {ASPECT_RATIOS[tiLe].label}
+                    </button>
+                  );
+                })}
+            </div>
+            {tiLeXuatThem.length > 0 && (
+              <p className="text-[10px] text-[#7C8496]">
+                Sẽ xuất {tiLeXuatThem.length + 1} file lần lượt. Trình duyệt có thể hỏi cho phép tải nhiều file.
+              </p>
+            )}
           </div>
 
           {/* Technical Summary Strip */}
@@ -911,13 +1008,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           <button
             type="button"
             disabled={isBusy}
-            onClick={startExport}
+            onClick={batDauXuatNhieuTiLe}
             className="px-5 py-2 bg-[#FF5A1F] hover:bg-[#E84D14] disabled:opacity-50 text-white text-xs font-semibold rounded-md flex items-center gap-2 cursor-pointer"
           >
             {isBusy ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Đang xuất...</span>
+                <span>
+                  {tienDoLo ? `Đang xuất ${tienDoLo.viTri}/${tienDoLo.tong} (${tienDoLo.tiLe})...` : 'Đang xuất...'}
+                </span>
               </>
             ) : (
               <>

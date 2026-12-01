@@ -21,6 +21,8 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: ['Shift', '← / →'], description: 'Tua nhanh lùi / tới 0.5 giây' },
       { keys: ['L'], description: 'Bật / Tắt phát lặp lại' },
       { keys: ['M'], description: 'Tắt / Bật âm thanh xem trước' },
+      { keys: ['+', '-'], description: 'Phóng to / Thu nhỏ timeline (hoặc Ctrl + lăn chuột)' },
+      { keys: ['0'], description: 'Timeline vừa khung' },
     ],
   },
   {

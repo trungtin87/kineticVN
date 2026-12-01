@@ -85,7 +85,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
 
   return (
     <aside
-      className={`w-full lg:w-80 bg-[#111318] lg:border-r border-white/8 flex flex-col shrink-0 min-h-0 ${className}`}
+      className={`w-full lg:w-[var(--rong-trai,20rem)] bg-[#111318] lg:border-r border-white/8 flex flex-col shrink-0 min-h-0 ${className}`}
     >
       {/* Media Sources Strip */}
       <div className="p-3.5 border-b border-white/8 space-y-2.5 shrink-0">
@@ -315,13 +315,13 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
       <div className="px-3.5 py-2.5 border-b border-white/8 space-y-2 shrink-0">
         <div className="flex items-center gap-2">
           <div className="relative flex-1 min-w-0">
-            <Search className="w-3.5 h-3.5 text-[#6F7685] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[#8B93A3] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Tìm lời phụ đề..."
-              className="w-full bg-[#171A21] text-xs text-[#F4F5F7] placeholder:text-[#6F7685] pl-8 pr-2.5 py-1.5 rounded-md border border-white/8 focus:outline-none focus:border-[#FF5A1F]"
+              className="w-full bg-[#171A21] text-xs text-[#F4F5F7] placeholder:text-[#8B93A3] pl-8 pr-2.5 py-1.5 rounded-md border border-white/8 focus:outline-none focus:border-[#FF5A1F]"
             />
           </div>
           <button
@@ -362,7 +362,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
       <div className="flex-1 overflow-y-auto divide-y divide-white/6 min-h-0">
         {filteredCues.length === 0 ? (
           <div className="p-6 text-center space-y-2">
-            <Upload className="w-6 h-6 text-[#5B6270] mx-auto" />
+            <Upload className="w-6 h-6 text-[#8B93A3] mx-auto" />
             <p className="text-xs text-[#8E95A5]">
               {cues.length === 0
                 ? 'Chưa có câu phụ đề nào. Hãy tải file .srt hoặc dán nội dung.'
@@ -413,7 +413,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
                     >
                       #{String((realIndex >= 0 ? realIndex : 0) + 1).padStart(2, '0')}
                     </span>
-                    <span className="text-[#5B6270]">·</span>
+                    <span className="text-[#8B93A3]">·</span>
                     <span className="text-[#9BA3B4] truncate">
                       {formatTimecodeShort(cue.startSec)} → {formatTimecodeShort(cue.endSec)}
                     </span>
@@ -488,7 +488,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
                   {lines.map((line, lIdx) => (
                     <div key={lIdx} className="flex flex-wrap gap-x-1 gap-y-1">
                       {line.length === 0 ? (
-                        <span className="text-[#5B6270] italic">(dòng trống)</span>
+                        <span className="text-[#8B93A3] italic">(dòng trống)</span>
                       ) : (
                         line.map((tok) => {
                           const ws = cue.wordStyles[tok.wordIndex];

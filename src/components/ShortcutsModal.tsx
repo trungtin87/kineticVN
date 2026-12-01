@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { useHopThoai } from '../hooks/useHopThoai';
 import { Keyboard, X } from 'lucide-react';
 import { SHORTCUT_GROUPS } from '../utils/keyboardShortcuts';
 
@@ -8,6 +9,9 @@ interface ShortcutsModalProps {
 }
 
 export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ isOpen, onClose }) => {
+  const khungRef = useRef<HTMLDivElement>(null);
+  useHopThoai(isOpen, onClose, khungRef);
+
   if (!isOpen) return null;
 
   return (
@@ -16,6 +20,10 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ isOpen, onClose 
       onClick={onClose}
     >
       <div
+        ref={khungRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Phím tắt"
         className="w-full max-w-2xl bg-[#14171F] border border-white/12 rounded-lg overflow-hidden shadow-2xl flex flex-col max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -67,7 +75,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ isOpen, onClose 
                             {k}
                           </kbd>
                           {kIdx < item.keys.length - 1 && (
-                            <span className="text-[10px] text-[#6B7280]">+</span>
+                            <span className="text-[10px] text-[#8B93A3]">+</span>
                           )}
                         </React.Fragment>
                       ))}

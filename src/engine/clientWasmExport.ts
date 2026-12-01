@@ -1,4 +1,5 @@
 import type { FFmpeg } from '@ffmpeg/ffmpeg';
+import { lamSachTenTep } from '../utils/tenFileXuat';
 import { renderKineticScene } from './kineticRenderer';
 import { sampleAudioEnergy } from '../utils/audioEnvelope';
 import { ExportFormat, StudioProject } from '../types/studio';
@@ -341,10 +342,7 @@ export async function exportWithBrowserWasm(
       args.push('-map', audioMap);
     }
 
-    const rawName = (project.name || 'kinetic-typography')
-      .replace(/[^a-zA-Z0-9_-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 48);
+    const rawName = lamSachTenTep(project.name || 'kinetic-typography');
 
     ffmpeg.on('progress', registerProgress);
 

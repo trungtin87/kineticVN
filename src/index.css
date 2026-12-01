@@ -51,3 +51,32 @@
 input[type="range"] {
   accent-color: #FF5A1F;
 }
+
+
+/* Viền focus rõ ràng cho người dùng bàn phím (không hiện khi bấm chuột/chạm) */
+:where(button, [role="button"], a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #FF5A1F;
+  outline-offset: 2px;
+}
+
+/* Màn hình cảm ứng: chữ nhỏ cố định (9-10px) quá khó đọc, nâng lên 1px */
+@media (pointer: coarse) {
+  .text-\[9px\] {
+    font-size: 10px;
+  }
+  .text-\[10px\] {
+    font-size: 11px;
+  }
+}
+
+/* Tôn trọng cài đặt "giảm chuyển động" của hệ điều hành (không ảnh hưởng canvas xem trước/xuất video) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useHopThoai } from '../hooks/useHopThoai';
 import {
   AlignLeft,
   Braces,
@@ -170,6 +171,9 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
     return nonEmptyBefore;
   }, [mode, scriptText, cursorLineInfo.lineIndex]);
 
+  const khungRef = useRef<HTMLDivElement>(null);
+  useHopThoai(isOpen, onClose, khungRef);
+
   if (!isOpen) return null;
 
   const getCurrentRange = (): { start: number; end: number } => {
@@ -323,7 +327,12 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-0 sm:p-4">
-      <div className="w-full max-w-2xl bg-[#14171F] sm:border border-white/12 rounded-none sm:rounded-lg overflow-hidden shadow-2xl flex flex-col h-[100dvh] sm:h-auto sm:max-h-[92dvh]">
+      <div
+        ref={khungRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Nhập phụ đề / kịch bản"
+        className="w-full max-w-2xl bg-[#14171F] sm:border border-white/12 rounded-none sm:rounded-lg overflow-hidden shadow-2xl flex flex-col h-[100dvh] sm:h-auto sm:max-h-[92dvh]">
         {/* Modal Header */}
         <div className="px-3 sm:px-5 py-2.5 sm:py-3 border-b border-white/8 flex items-center justify-between shrink-0 bg-[#111318]">
           <h3 className="font-display text-sm font-semibold text-[#F4F5F7] truncate pr-2">

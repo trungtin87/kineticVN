@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useHopThoai } from '../hooks/useHopThoai';
 import {
   Check,
   Palette,
@@ -68,6 +69,9 @@ export const StyleTemplatesModal: React.FC<StyleTemplatesModalProps> = ({
     });
   }, [isOpen]);
 
+  const khungRef = useRef<HTMLDivElement>(null);
+  useHopThoai(isOpen, onClose, khungRef);
+
   if (!isOpen) return null;
 
   return (
@@ -76,6 +80,7 @@ export const StyleTemplatesModal: React.FC<StyleTemplatesModalProps> = ({
       onClick={onClose}
     >
       <div
+        ref={khungRef}
         role="dialog"
         aria-modal="true"
         aria-label="Thư viện Style Template 1-Click"

@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useThoiGianMuot } from '../utils/khoThoiGian';
 import {
   ChevronLeft,
   ChevronRight,
@@ -29,17 +30,20 @@ import { formatTimecodeShort, tokenizeCueText } from '../utils/srtParser';
 interface PreviewStageProps {
   project: StudioProject;
   projectName?: string;
-  currentTimeSec: number;
   totalDurationSec: number;
   isPlaying: boolean;
   isLooping: boolean;
   isMuted: boolean;
-  audioEnergy: number;
+  /** Tính năng lượng âm thanh tại thời điểm t (giây). */
+  tinhNangLuongAmThanh: (t: number) => number;
   fontLoadTick?: number;
   selectedCueId: string | null;
-  bgVideoElement: HTMLVideoElement | null;
-  bgVideoSecondary?: HTMLVideoElement | null;
-  bgVideoBlendAlpha?: number;
+  /** Chọn video nền (và video phụ khi chồng mờ) tại thời điểm t (giây). */
+  tinhKhungNenLap: (t: number) => {
+    primary: HTMLVideoElement | null;
+    secondary: HTMLVideoElement | null;
+    blendAlpha: number;
+  };
   onTogglePlay: () => void;
   onStepFrame: (deltaFrames: number) => void;
   onSeek?: (timeSec: number) => void;
@@ -62,17 +66,14 @@ type SnapKind = 'none' | 'frame' | 'tiktok';
 export const PreviewStage: React.FC<PreviewStageProps> = ({
   project,
   projectName,
-  currentTimeSec,
   totalDurationSec,
   isPlaying,
   isLooping,
   isMuted,
-  audioEnergy,
+  tinhNangLuongAmThanh,
   fontLoadTick = 0,
   selectedCueId,
-  bgVideoElement,
-  bgVideoSecondary = null,
-  bgVideoBlendAlpha = 0,
+  tinhKhungNenLap,
   onTogglePlay,
   onStepFrame,
   onSeek,
@@ -89,6 +90,16 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   isFullscreen = false,
   onToggleFullscreen,
 }) => {
+  // Thời gian mượt từng khung hình lấy trực tiếp từ kho, không đi qua state của App
+  const currentTimeSec = useThoiGianMuot();
+  const audioEnergy = useMemo(
+    () => tinhNangLuongAmThanh(currentTimeSec),
+    [tinhNangLuongAmThanh, currentTimeSec]
+  );
+  const khungNenLap = tinhKhungNenLap(currentTimeSec);
+  const bgVideoElement = khungNenLap.primary;
+  const bgVideoSecondary = khungNenLap.secondary;
+  const bgVideoBlendAlpha = khungNenLap.blendAlpha;
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const lastBoundsRef = useRef<RenderedCueBounds | null>(null);
@@ -844,7 +855,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
             <span className="text-[#F4F5F7] font-semibold">
               {formatTimecodeShort(currentTimeSec)}
             </span>
-            <span className="hidden sm:inline text-[#5B6270]">/</span>
+            <span className="hidden sm:inline text-[#8B93A3]">/</span>
             <span className="hidden sm:inline text-[#8E95A5]">
               {formatTimecodeShort(totalDurationSec)}
             </span>

@@ -1041,6 +1041,80 @@ export function renderKineticFrame(options: RenderOptions): RenderedCueBounds | 
   return null;
 }
 
+// ---------------------------------------------------------------------------
+// Cửa sổ hiển thị của câu: vào sớm một chút, hiện tối thiểu, kéo dài vào khoảng lặng
+// nhưng không đè lên câu kế tiếp. Giúp câu 1 từ không bị biến mất trước khi kịp hiện rõ.
+// ---------------------------------------------------------------------------
+const DO_VAO_SOM_GIAY = 0.08;
+const THOI_GIAN_HIEN_TOI_THIEU_GIAY = 0.55;
+const KHOANG_AN_TOAN_GIAY = 0.02;
+
+interface KetQuaCauDangHien {
+  cau: SubtitleCue;
+  batDauHienThi: number;
+  ketThucHienThi: number;
+}
+
+function timCauDangHien(cacCau: SubtitleCue[], timeSec: number): KetQuaCauDangHien | null {
+  for (let i = 0; i < cacCau.length; i++) {
+    const cau = cacCau[i];
+    const batDauHienThi = cau.startSec - DO_VAO_SOM_GIAY;
+    if (timeSec < batDauHienThi) continue;
+    // Loại nhanh các câu đã qua hẳn, tránh tính giới hạn thừa ở mỗi khung hình
+    if (timeSec > Math.max(cau.endSec, cau.startSec + THOI_GIAN_HIEN_TOI_THIEU_GIAY)) continue;
+    // Giới hạn trên: không lấn sang câu có mốc bắt đầu gần nhất phía sau (không phụ thuộc thứ tự mảng)
+    let mocCauSau = Infinity;
+    for (let j = 0; j < cacCau.length; j++) {
+      if (j === i) continue;
+      const ss = cacCau[j].startSec;
+      if (ss > cau.startSec && ss < mocCauSau) mocCauSau = ss;
+    }
+    const gioiHan = mocCauSau - DO_VAO_SOM_GIAY - KHOANG_AN_TOAN_GIAY;
+    const ketThucHienThi = Math.min(
+      Math.max(cau.endSec, cau.startSec + THOI_GIAN_HIEN_TOI_THIEU_GIAY),
+      Math.max(batDauHienThi + 0.12, gioiHan)
+    );
+    if (timeSec <= ketThucHienThi) return { cau, batDauHienThi, ketThucHienThi };
+  }
+  return null;
+}
+
+// Bộ nhớ đệm bố cục chữ: tránh đo lại chữ ở mỗi khung hình khi cue/kiểu chữ/kích thước không đổi.
+interface MucNhoDemBoCuc {
+  typo: TypographyConfig;
+  rong: number;
+  cao: number;
+  khoaFont: string;
+  boCuc: ReturnType<typeof measureAndLayoutCue>;
+}
+const nhoDemBoCuc = new WeakMap<SubtitleCue, MucNhoDemBoCuc>();
+
+function layBoCucCoNhoDem(
+  ctx: CanvasRenderingContext2D,
+  cau: SubtitleCue,
+  typo: TypographyConfig,
+  rong: number,
+  cao: number
+): ReturnType<typeof measureAndLayoutCue> {
+  const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+  const fontDaTai = !fonts || fonts.status === 'loaded';
+  const khoaFont = fonts ? `${fonts.size}` : '0';
+  const daLuu = nhoDemBoCuc.get(cau);
+  if (
+    fontDaTai &&
+    daLuu &&
+    daLuu.typo === typo &&
+    daLuu.rong === rong &&
+    daLuu.cao === cao &&
+    daLuu.khoaFont === khoaFont
+  ) {
+    return daLuu.boCuc;
+  }
+  const boCuc = measureAndLayoutCue(ctx, cau, typo, rong, cao);
+  if (fontDaTai) nhoDemBoCuc.set(cau, { typo, rong, cao, khoaFont, boCuc });
+  return boCuc;
+}
+
 export function renderKineticScene(
   ctx: CanvasRenderingContext2D,
   options: RenderOptions
@@ -1090,9 +1164,8 @@ export function renderKineticScene(
   };
 
   // 2. Find Active Cue
-  const activeCue = project.cues.find(
-    (c) => timeSec >= c.startSec && timeSec <= c.endSec
-  );
+  const ketQuaCau = timCauDangHien(project.cues, timeSec);
+  const activeCue = ketQuaCau?.cau;
 
   let bounds: RenderedCueBounds | null = null;
 
@@ -1106,17 +1179,17 @@ export function renderKineticScene(
     const posXNorm = activeCue.customPos?.x ?? typo.posX;
     const posYNorm = activeCue.customPos?.y ?? typo.posY;
 
-    const layout = measureAndLayoutCue(ctx, activeCue, typo, width, height);
+    const layout = layBoCucCoNhoDem(ctx, activeCue, typo, width, height);
     const scaleFactor = layout.effectiveScale;
-    const cueDur = Math.max(0.15, activeCue.endSec - activeCue.startSec);
-    const elapsed = timeSec - activeCue.startSec;
-    const remaining = activeCue.endSec - timeSec;
+    const cueDur = Math.max(0.15, ketQuaCau!.ketThucHienThi - ketQuaCau!.batDauHienThi);
+    const elapsed = timeSec - ketQuaCau!.batDauHienThi;
+    const remaining = ketQuaCau!.ketThucHienThi - timeSec;
 
-    // Exit transition window
+    // Exit transition window: câu quá ngắn thì cắt thẳng, không làm mờ ra
     const outDur =
-      transitionPreset === 'none'
+      transitionPreset === 'none' || cueDur < 0.5
         ? 0
-        : Math.min(cueDur * 0.65, Math.max(0.06, motion.outFadeSec));
+        : Math.min(cueDur * 0.3, Math.max(0.06, motion.outFadeSec));
     const outProgress = outDur > 0.005 ? clamp01(1 - remaining / outDur) : 0;
     const outOpacity = transitionPreset === 'none' ? 1 : clamp01(1 - outProgress);
 
@@ -1251,8 +1324,8 @@ export function renderKineticScene(
         const baseWordAnimDur = Math.max(0.18, 0.36 / motion.inSpeed);
         const wordAnimDur = explicitWordTiming
           ? Math.max(0.08, Math.min(0.4, (explicitWordTiming.endSec - explicitWordTiming.startSec) / motion.inSpeed))
-          : totalWords === 1 && cueDur < 0.24
-          ? Math.max(0.06, Math.min(baseWordAnimDur, cueDur * 0.72))
+          : cueDur < 0.9
+          ? Math.max(0.06, Math.min(baseWordAnimDur, cueDur * 0.45))
           : baseWordAnimDur;
         const rawProgress = clamp01((elapsed - wordDelay) / wordAnimDur);
 

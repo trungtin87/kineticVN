@@ -59,7 +59,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenShortcuts,
 }) => {
   return (
-    <header className="h-12 lg:h-14 px-3 lg:px-5 bg-[#111318] border-b border-white/8 flex items-center justify-between gap-2 lg:gap-6 shrink-0">
+    <header className="h-[calc(3rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] lg:h-14 lg:pt-0 px-3 lg:px-5 bg-[#111318] border-b border-white/8 flex items-center justify-between gap-2 lg:gap-6 shrink-0">
       {/* Zone 1: Single-line Brand Logo, Wordmark & Project Name + Autosave */}
       <div className="flex items-center gap-2.5 min-w-0 shrink-0">
         <div className="flex items-center gap-2 shrink-0">

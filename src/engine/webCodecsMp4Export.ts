@@ -1,4 +1,5 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
+import { lamSachTenTep } from '../utils/tenFileXuat';
 import { renderKineticScene } from './kineticRenderer';
 import { sampleAudioEnergy } from '../utils/audioEnvelope';
 import { timeStretchAudioBufferWsola } from '../utils/audioTimeStretch';
@@ -504,10 +505,7 @@ export async function exportMp4WithWebCodecs(
     muxer.finalize();
     const rawMp4Bytes = new Uint8Array(muxer.target.buffer);
 
-    const rawName = (project.name || 'kinetic-typography')
-      .replace(/[^a-zA-Z0-9_-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 48);
+    const rawName = lamSachTenTep(project.name || 'kinetic-typography');
     const filename = `${rawName || 'kinetic-typography'}_h264.mp4`;
 
     // If audio is present but AudioEncoder wasn't supported (e.g., older iOS Safari),
