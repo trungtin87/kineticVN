@@ -430,7 +430,7 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
 
   return (
     <footer
-      className={`h-48 lg:h-[var(--cao-timeline,10rem)] bg-[#111318] lg:border-t border-white/8 px-3 lg:px-4 py-2 flex flex-col shrink-0 select-none ${className}`}
+      className={`h-48 lg:h-[var(--cao-timeline,10rem)] lg:max-h-[55dvh] bg-[#111318] lg:border-t border-white/8 px-3 lg:px-4 py-2 flex flex-col shrink-0 select-none ${className}`}
     >
       {/* Compact Timeline Quick-Action Bar */}
       {(onSplitCue || onMergeNextCue || onSyncCuesWithAudio) && (

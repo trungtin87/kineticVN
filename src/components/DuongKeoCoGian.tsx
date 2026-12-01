@@ -7,9 +7,11 @@ interface DuongKeoCoGianProps {
   onKeo: (doDichPx: number) => void;
   onDatLai?: () => void;
   nhan: string;
+  /** Lớp CSS thêm vào (ví dụ 'hidden lg:block' để ẩn trên điện thoại). */
+  className?: string;
 }
 
-export const DuongKeoCoGian: React.FC<DuongKeoCoGianProps> = ({ huong, onKeo, onDatLai, nhan }) => {
+export const DuongKeoCoGian: React.FC<DuongKeoCoGianProps> = ({ huong, onKeo, onDatLai, nhan, className = '' }) => {
   const dangKeoRef = useRef(false);
   const diemTruocRef = useRef(0);
   const laNgang = huong === 'ngang';
@@ -62,12 +64,23 @@ export const DuongKeoCoGian: React.FC<DuongKeoCoGianProps> = ({ huong, onKeo, on
         if (!laNgang && e.key === 'ArrowDown') { e.preventDefault(); onKeo(buoc); }
       }}
       className={`group relative shrink-0 z-30 touch-none select-none outline-none ${
-        laNgang ? 'w-1.5 -mx-0.5 cursor-col-resize' : 'h-1.5 -my-0.5 cursor-row-resize'
-      }`}
+        laNgang ? 'w-3 -mx-1.5 self-stretch cursor-col-resize' : 'h-3 -my-1.5 self-stretch cursor-row-resize'
+      } ${className}`}
     >
+      {/* Đường kẻ mảnh luôn thấy, dày lên và đổi màu khi rê chuột / kéo / focus */}
       <span
-        className={`absolute bg-white/0 group-hover:bg-[#FF5A1F]/70 group-focus-visible:bg-[#FF5A1F] group-active:bg-[#FF5A1F] transition-colors ${
-          laNgang ? 'left-1/2 -translate-x-1/2 top-0 bottom-0 w-[3px]' : 'top-1/2 -translate-y-1/2 left-0 right-0 h-[3px]'
+        aria-hidden="true"
+        className={`absolute bg-white/12 group-hover:bg-[#FF5A1F] group-focus-visible:bg-[#FF5A1F] group-active:bg-[#FF5A1F] transition-colors ${
+          laNgang
+            ? 'left-1/2 -translate-x-1/2 inset-y-0 w-px group-hover:w-[3px] group-active:w-[3px]'
+            : 'top-1/2 -translate-y-1/2 inset-x-0 h-px group-hover:h-[3px] group-active:h-[3px]'
+        }`}
+      />
+      {/* Tay nắm ở giữa để người dùng biết có thể kéo */}
+      <span
+        aria-hidden="true"
+        className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/30 group-hover:bg-white transition-colors ${
+          laNgang ? 'w-1 h-10' : 'h-1 w-10'
         }`}
       />
     </div>

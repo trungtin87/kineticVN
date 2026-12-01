@@ -1618,9 +1618,9 @@ export default function App() {
     }
   };
 
-  const [rongPanelTrai, datRongPanelTrai, datLaiRongPanelTrai] = useKichThuocPanel('kinetic.rongPanelTrai', 320, 240, 560);
-  const [rongPanelPhai, datRongPanelPhai, datLaiRongPanelPhai] = useKichThuocPanel('kinetic.rongPanelPhai', 368, 300, 640);
-  const [caoTimeline, datCaoTimeline, datLaiCaoTimeline] = useKichThuocPanel('kinetic.caoTimeline', 184, 150, 420);
+  const [rongPanelTrai, datRongPanelTrai, datLaiRongPanelTrai, rongPanelTraiRef] = useKichThuocPanel('kinetic.rongPanelTrai', 320, 200, 900);
+  const [rongPanelPhai, datRongPanelPhai, datLaiRongPanelPhai, rongPanelPhaiRef] = useKichThuocPanel('kinetic.rongPanelPhai', 368, 260, 900);
+  const [caoTimeline, datCaoTimeline, datLaiCaoTimeline] = useKichThuocPanel('kinetic.caoTimeline', 184, 150, 700);
 
   return (
     <div
@@ -1716,15 +1716,13 @@ export default function App() {
           onQuickUploadAudio={handleUploadAudioFile}
           className={mobileSection === 'cues' ? 'flex-1 lg:flex-none' : 'hidden lg:flex'}
         />
-
-        <div className="hidden lg:block">
-          <DuongKeoCoGian
+        <DuongKeoCoGian
+          className="hidden lg:block"
             huong="ngang"
             nhan="Đổi độ rộng danh sách câu"
-            onKeo={(d) => datRongPanelTrai(rongPanelTrai + d)}
+            onKeo={(d) => datRongPanelTrai((cu) => Math.min(cu + d, window.innerWidth - rongPanelPhaiRef.current - 360))}
             onDatLai={datLaiRongPanelTrai}
-          />
-        </div>
+        />
 
         <PreviewStage
           project={project}
@@ -1772,15 +1770,13 @@ export default function App() {
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => setIsFullscreen((v) => !v)}
         />
-
-        <div className="hidden lg:block">
-          <DuongKeoCoGian
+        <DuongKeoCoGian
+          className="hidden lg:block"
             huong="ngang"
             nhan="Đổi độ rộng bảng chỉnh sửa"
-            onKeo={(d) => datRongPanelPhai(rongPanelPhai - d)}
+            onKeo={(d) => datRongPanelPhai((cu) => Math.min(cu - d, window.innerWidth - rongPanelTraiRef.current - 360))}
             onDatLai={datLaiRongPanelPhai}
-          />
-        </div>
+        />
 
         <InspectorPanel
           activeTab={activeTab}
@@ -1949,14 +1945,13 @@ export default function App() {
       </main>
 
       {/* Desktop Bottom Timeline Dock */}
-      <div className="hidden lg:block">
         <DuongKeoCoGian
+          className="hidden lg:block"
           huong="doc"
           nhan="Đổi chiều cao timeline"
-          onKeo={(d) => datCaoTimeline(caoTimeline - d)}
+          onKeo={(d) => datCaoTimeline((cu) => Math.min(cu - d, window.innerHeight - 56 - 260))}
           onDatLai={datLaiCaoTimeline}
         />
-      </div>
       <TimelineDock
           khoaDuAn={project.name}
         cues={project.cues}

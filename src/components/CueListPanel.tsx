@@ -85,7 +85,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
 
   return (
     <aside
-      className={`w-full lg:w-[var(--rong-trai,20rem)] bg-[#111318] lg:border-r border-white/8 flex flex-col shrink-0 min-h-0 ${className}`}
+      className={`w-full lg:w-[var(--rong-trai,20rem)] lg:max-w-[42vw] bg-[#111318] lg:border-r border-white/8 flex flex-col shrink-0 min-h-0 ${className}`}
     >
       {/* Media Sources Strip */}
       <div className="p-3.5 border-b border-white/8 space-y-2.5 shrink-0">

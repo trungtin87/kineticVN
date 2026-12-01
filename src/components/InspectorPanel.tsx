@@ -470,7 +470,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
   return (
     <aside
-      className={`w-full lg:w-[var(--rong-phai,368px)] bg-[#111318] lg:border-l border-white/8 flex flex-col shrink-0 min-h-0 ${className}`}
+      className={`w-full lg:w-[var(--rong-phai,368px)] lg:max-w-[42vw] bg-[#111318] lg:border-l border-white/8 flex flex-col shrink-0 min-h-0 ${className}`}
     >
       {/* Inspector Tab Switcher */}
       <div className="p-2 border-b border-white/8 grid grid-cols-3 gap-1 bg-[#0E1015] shrink-0">
