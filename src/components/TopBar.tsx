@@ -10,6 +10,7 @@ import {
   Redo2,
   RotateCcw,
   Save,
+  Sparkles,
   Undo2,
 } from 'lucide-react';
 import { AspectRatioId, ASPECT_RATIOS } from '../types/studio';
@@ -33,6 +34,7 @@ interface TopBarProps {
   onImportProjectJson?: (file: File) => void;
   onOpenImport: () => void;
   onOpenTemplates?: () => void;
+  onOpenAiDirector?: () => void;
   onResetDemo: () => void;
   onOpenExport: () => void;
   onOpenShortcuts?: () => void;
@@ -54,6 +56,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onImportProjectJson,
   onOpenImport,
   onOpenTemplates,
+  onOpenAiDirector,
   onResetDemo,
   onOpenExport,
   onOpenShortcuts,
@@ -142,6 +145,17 @@ export const TopBar: React.FC<TopBarProps> = ({
           >
             <Palette className="w-3.5 h-3.5" />
             <span>Mẫu Style</span>
+          </button>
+        )}
+        {onOpenAiDirector && (
+          <button
+            type="button"
+            onClick={onOpenAiDirector}
+            title="AI Đạo Diễn tự đọc SRT & Audio để chọn từ nhấn và chỉnh video"
+            className="text-sm font-medium text-[#D8B4FE] hover:text-white whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent transition-colors cursor-pointer flex items-center gap-1.5"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#C084FC]" />
+            <span>AI Đạo Diễn</span>
           </button>
         )}
         <button
@@ -249,6 +263,18 @@ export const TopBar: React.FC<TopBarProps> = ({
             className="hidden sm:flex p-2 text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5 rounded-md transition-colors cursor-pointer shrink-0"
           >
             <Keyboard className="w-4 h-4" />
+          </button>
+        )}
+
+        {onOpenAiDirector && (
+          <button
+            type="button"
+            onClick={onOpenAiDirector}
+            title="AI Đạo Diễn tự động chỉnh sửa video"
+            aria-label="AI Đạo Diễn"
+            className="lg:hidden p-2 text-[#C084FC] hover:text-white hover:bg-white/5 rounded-md transition-colors cursor-pointer shrink-0"
+          >
+            <Sparkles className="w-4 h-4" />
           </button>
         )}
 

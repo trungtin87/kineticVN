@@ -1,23 +1,17 @@
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioWaveform, Captions, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { CueListPanel } from './components/CueListPanel';
+import { AiDirectorModal } from './components/AiDirectorModal';
+import { ExportModal } from './components/ExportModal';
+import { ImportSrtModal } from './components/ImportSrtModal';
 import { InspectorPanel } from './components/InspectorPanel';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PreviewStage } from './components/PreviewStage';
+import { ShortcutsModal } from './components/ShortcutsModal';
+import { StyleTemplatesModal } from './components/StyleTemplatesModal';
 import { TimelineDock } from './components/TimelineDock';
-import { DuongKeoCoGian } from './components/DuongKeoCoGian';
-import { useKichThuocPanel } from './hooks/useKichThuocPanel';
-import { khoThoiGian } from './utils/khoThoiGian';
 import { InspectorTab, TopBar } from './components/TopBar';
+import { AiDirectorRequestOptions, AiDirectorResult } from './types/aiDirector';
 import {
   AspectRatioId,
   BackgroundConfig,
@@ -72,15 +66,7 @@ import {
   syncCuesWithAudio,
   tokenizeCueText,
 } from './utils/srtParser';
-import { StyleTemplate } from './utils/styleTemplates';
-
-// Các hộp thoại nặng chỉ tải khi người dùng mở lần đầu (giảm kích thước gói tải ban đầu)
-const ExportModal = lazy(() => import('./components/ExportModal').then((m) => ({ default: m.ExportModal })));
-const ImportSrtModal = lazy(() => import('./components/ImportSrtModal').then((m) => ({ default: m.ImportSrtModal })));
-const ShortcutsModal = lazy(() => import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })));
-const StyleTemplatesModal = lazy(() =>
-  import('./components/StyleTemplatesModal').then((m) => ({ default: m.StyleTemplatesModal }))
-);
+import { STYLE_TEMPLATES, StyleTemplate } from './utils/styleTemplates';
 
 type MobileSection = 'cues' | 'cueEdit' | 'style' | 'timeline';
 
@@ -140,17 +126,7 @@ export default function App() {
   const [autosaveStatus, setAutosaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [statusError, setStatusError] = useState<string | null>(null);
 
-  // currentTimeSec chỉ là bản đã làm chậm (~8 lần/giây) cho các panel nặng.
-  // Thời gian chính xác từng khung hình nằm trong thoiGianThatRef và khoThoiGian.
-  const [currentTimeSec, setThoiGianCham] = useState(0.95);
-  const thoiGianThatRef = useRef(0.95);
-  const cuesRef = useRef<SubtitleCue[]>([]);
-  cuesRef.current = project.cues;
-  const datThoiGian = useCallback((giaTriMoi: number, capNhatReactNgay = true) => {
-    thoiGianThatRef.current = giaTriMoi;
-    khoThoiGian.dat(giaTriMoi);
-    if (capNhatReactNgay) setThoiGianCham(giaTriMoi);
-  }, []);
+  const [currentTimeSec, setCurrentTimeSec] = useState(0.95);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLooping, setIsLooping] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
@@ -178,6 +154,7 @@ export default function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [aiDirectorOpen, setAiDirectorOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showSafeGuides, setShowSafeGuides] = useState(true);
   const [justSyncedAudio, setJustSyncedAudio] = useState(false);
@@ -289,31 +266,6 @@ export default function App() {
       if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
     };
   }, [loadAudioBlob, resetHistory]);
-
-  // Lưu ngay khi đóng tab / chuyển sang ứng dụng khác, để không mất thay đổi trong 600ms cuối
-  const banMoiNhatRef = useRef({ project, audioBlob, audioName });
-  banMoiNhatRef.current = { project, audioBlob, audioName };
-  useEffect(() => {
-    const luuNgay = () => {
-      if (!autosaveReadyRef.current) return;
-      const { project: duAn, audioBlob: amThanh, audioName: tenAmThanh } = banMoiNhatRef.current;
-      void saveAutosaveSnapshot({
-        project: duAn,
-        audioBlob: amThanh,
-        audioName: tenAmThanh,
-        savedAt: Date.now(),
-      });
-    };
-    const khiDoiTrangThai = () => {
-      if (document.visibilityState === 'hidden') luuNgay();
-    };
-    window.addEventListener('pagehide', luuNgay);
-    document.addEventListener('visibilitychange', khiDoiTrangThai);
-    return () => {
-      window.removeEventListener('pagehide', luuNgay);
-      document.removeEventListener('visibilitychange', khiDoiTrangThai);
-    };
-  }, []);
 
   // Debounced IndexedDB Autosave
   useEffect(() => {
@@ -622,8 +574,8 @@ export default function App() {
   );
 
   useEffect(() => {
-    syncBgVideosAtTime(thoiGianThatRef.current, isPlaying);
-    syncBgAudioAtTime(thoiGianThatRef.current, isPlaying);
+    syncBgVideosAtTime(currentTimeSec, isPlaying);
+    syncBgAudioAtTime(currentTimeSec, isPlaying);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     isMuted,
@@ -692,7 +644,7 @@ export default function App() {
   const seekTo = useCallback(
     (nextTime: number) => {
       const clamped = Math.max(0, Math.min(totalDurationSec, nextTime));
-      datThoiGian(clamped);
+      setCurrentTimeSec(clamped);
       if (audioElRef.current && clamped < effectiveAudioDurationSec) {
         audioElRef.current.currentTime = Math.min(
           audioDurationSec,
@@ -703,7 +655,6 @@ export default function App() {
       syncBgAudioAtTime(clamped, isPlaying);
     },
     [
-      datThoiGian,
       totalDurationSec,
       effectiveAudioDurationSec,
       audioDurationSec,
@@ -742,71 +693,47 @@ export default function App() {
           mozPreservesPitch?: boolean;
         })
       | null;
-    const thoiGianBatDau = thoiGianThatRef.current;
-    if (audio && thoiGianBatDau < effectiveAudioDurationSec) {
+    if (audio && currentTimeSec < effectiveAudioDurationSec) {
       audio.playbackRate = voicePlaybackRate;
       audio.preservesPitch = true;
       audio.webkitPreservesPitch = true;
       audio.mozPreservesPitch = true;
-      audio.currentTime = Math.min(audioDurationSec, thoiGianBatDau * voicePlaybackRate);
+      audio.currentTime = Math.min(audioDurationSec, currentTimeSec * voicePlaybackRate);
       audio.play().catch(() => {});
     }
-    syncBgVideosAtTime(thoiGianBatDau, true);
-    syncBgAudioAtTime(thoiGianBatDau, true);
+    syncBgVideosAtTime(currentTimeSec, true);
+    syncBgAudioAtTime(currentTimeSec, true);
 
     lastFrameTsRef.current = performance.now();
 
-    // Đồng hồ mượt: tự tiến theo thời gian thật, chỉ hiệu chỉnh nhẹ khi audio báo vị trí mới.
-    // Tránh việc currentTime của audio bị giật (Safari/Firefox) làm chữ chạy lúc nhanh lúc chậm.
-    let docAmCuoi = -1;
-    let lanCapNhatReactCuoi = 0;
-    let idCauCuoi = '';
-
     const tick = (now: number) => {
-      const dt = Math.min(0.25, Math.max(0, (now - lastFrameTsRef.current) / 1000));
+      const dt = (now - lastFrameTsRef.current) / 1000;
       lastFrameTsRef.current = now;
 
-      let next = thoiGianThatRef.current + dt;
-      if (audio && !audio.paused && !audio.ended && next < effectiveAudioDurationSec) {
-        const docAm = audio.currentTime / voicePlaybackRate;
-        if (docAm !== docAmCuoi) {
-          docAmCuoi = docAm;
-          const lech = docAm - next;
-          next = Math.abs(lech) > 0.1 ? docAm : next + lech * 0.2;
+      setCurrentTimeSec((prev) => {
+        let next = prev + dt;
+        if (audio && !audio.paused && !audio.ended && next < effectiveAudioDurationSec) {
+          next = audio.currentTime / voicePlaybackRate;
         }
-      }
-
-      if (next >= totalDurationSec) {
-        if (isLooping) {
-          if (audio) {
-            audio.playbackRate = voicePlaybackRate;
-            audio.currentTime = 0;
-            audio.play().catch(() => {});
+        if (next >= totalDurationSec) {
+          if (isLooping) {
+            if (audio) {
+              audio.playbackRate = voicePlaybackRate;
+              audio.currentTime = 0;
+              audio.play().catch(() => {});
+            }
+            syncBgVideosAtTime(0, true);
+            syncBgAudioAtTime(0, true);
+            return 0;
+          } else {
+            setIsPlaying(false);
+            return totalDurationSec;
           }
-          docAmCuoi = -1;
-          syncBgVideosAtTime(0, true);
-          syncBgAudioAtTime(0, true);
-          datThoiGian(0);
-        } else {
-          datThoiGian(totalDurationSec);
-          setIsPlaying(false);
-          return;
         }
-      } else {
         syncBgVideosAtTime(next, true);
         syncBgAudioAtTime(next, true);
-        // Các panel chỉ cần biết câu nào đang phát: kiểm tra ~8 lần/giây, và chỉ vẽ lại React khi câu đổi
-        let canCapNhatReact = false;
-        if (now - lanCapNhatReactCuoi >= 125) {
-          lanCapNhatReactCuoi = now;
-          const idCau = cuesRef.current.find((c) => next >= c.startSec && next <= c.endSec)?.id ?? '';
-          if (idCau !== idCauCuoi) {
-            idCauCuoi = idCau;
-            canCapNhatReact = true;
-          }
-        }
-        datThoiGian(next, canCapNhatReact);
-      }
+        return next;
+      });
 
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -815,7 +742,6 @@ export default function App() {
 
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      setThoiGianCham(thoiGianThatRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -827,7 +753,6 @@ export default function App() {
     voicePlaybackRate,
     syncBgVideosAtTime,
     syncBgAudioAtTime,
-    datThoiGian,
   ]);
 
   // Keyboard shortcuts effect is mounted below after action handlers are defined.
@@ -1037,7 +962,7 @@ export default function App() {
     const res =
       splitWordCount !== undefined && splitWordCount >= 1
         ? splitCueAtWordBoundary(targetCue, splitWordCount)
-        : splitCueAtTime(targetCue, thoiGianThatRef.current);
+        : splitCueAtTime(targetCue, currentTimeSec);
     if (!res) return;
     const [first, second] = res;
     setProject((p) => {
@@ -1125,17 +1050,19 @@ export default function App() {
         { coalesceKey }
       );
 
-      const thoiGianMoi = Math.max(0, thoiGianThatRef.current * ratio);
-      const audioPhat = audioElRef.current;
-      if (audioPhat) {
-        audioPhat.playbackRate = clampedNext;
-        if (thoiGianMoi < audioDurationSec / clampedNext) {
-          audioPhat.currentTime = Math.min(audioDurationSec, thoiGianMoi * clampedNext);
+      setCurrentTimeSec((prevT) => {
+        const scaled = Math.max(0, prevT * ratio);
+        const audio = audioElRef.current;
+        if (audio) {
+          audio.playbackRate = clampedNext;
+          if (scaled < audioDurationSec / clampedNext) {
+            audio.currentTime = Math.min(audioDurationSec, scaled * clampedNext);
+          }
         }
-      }
-      datThoiGian(thoiGianMoi);
+        return scaled;
+      });
     },
-    [setProject, voicePlaybackRate, audioDurationSec, datThoiGian]
+    [setProject, voicePlaybackRate, audioDurationSec]
   );
 
   const audioSyncInfo = useMemo(
@@ -1260,6 +1187,263 @@ export default function App() {
     });
   };
 
+  const handleApplyAiDirection = (
+    result: AiDirectorResult,
+    options: AiDirectorRequestOptions
+  ) => {
+    const sd = result.styleDirection;
+    const matchedTpl =
+      STYLE_TEMPLATES.find((t) => t.id === sd.templateId) || STYLE_TEMPLATES[0];
+
+    if (options.applyVisualStyle && matchedTpl?.typography.fontFamily) {
+      ensureGoogleFontLoaded(matchedTpl.typography.fontFamily);
+    }
+
+    const matchedCombo = sd.soundscapePresetId
+      ? SOUNDSCAPE_COMBOS.find((c) => c.id === sd.soundscapePresetId)
+      : null;
+
+    let firstCueStart = 0;
+    let firstCueId: string | null = null;
+
+    if (options.selectEmphasisWords) {
+      handleChangeSharedEmphasisPreset({
+        emphasized: true,
+        color: sd.emphasisColor,
+        style: sd.emphasisStyle,
+        scale: sd.emphasisScale,
+      });
+    }
+
+    setProject((p) => {
+      let nextTypography = p.typography;
+      let nextMotion = p.motion;
+      let nextBg = p.background;
+      let nextEffects = p.effects;
+      let nextProgressBar = p.progressBar;
+      let nextSoundscape = p.soundscape;
+
+      if (options.applyVisualStyle) {
+        nextTypography = {
+          ...p.typography,
+          ...matchedTpl.typography,
+          emphasisColor: sd.emphasisColor,
+          emphasisStyle: sd.emphasisStyle,
+          emphasisScale: sd.emphasisScale,
+        };
+        nextMotion = {
+          ...p.motion,
+          ...matchedTpl.motion,
+          preset: sd.animationPreset,
+          transition: sd.transitionPreset,
+          inSpeed: sd.inSpeed,
+          staggerAmount: sd.staggerAmount,
+        };
+        nextBg = {
+          ...p.background,
+          ...matchedTpl.background,
+          mode: p.background.mode === 'video' ? 'video' : 'preset',
+          presetId: sd.backgroundPresetId,
+          primaryColor: sd.primaryColor,
+          secondaryColor: sd.secondaryColor,
+          accentColor: sd.accentColor,
+        };
+        const baseEffects: EffectsConfig = {
+          vignette: 0.22,
+          filmGrain: 0.06,
+          scanlines: 0,
+          chromaticAberration: 0,
+          cameraFloat: false,
+          textCardOpacity: 0,
+          textCardColor: '#0B0C0F',
+          ...p.effects,
+          ...matchedTpl.effects,
+        };
+        nextEffects = {
+          ...baseEffects,
+          vignette: sd.vignette,
+          filmGrain: sd.filmGrain,
+          cameraFloat: sd.cameraFloat,
+          textCardOpacity: sd.textCardOpacity,
+        };
+        if (matchedTpl.progressBar) {
+          nextProgressBar = {
+            ...DEFAULT_PROGRESS_BAR,
+            ...p.progressBar,
+            ...matchedTpl.progressBar,
+            color: sd.emphasisColor,
+          };
+        }
+
+        const canApplySoundscape =
+          Boolean(matchedCombo) &&
+          !userUploadedBgAudioRef.current &&
+          (!p.soundscape?.enabled || Boolean(p.soundscape?.presetId));
+        if (canApplySoundscape && matchedCombo) {
+          if (nextBg.bgAudioVolume <= 0.01) {
+            nextBg.bgAudioVolume = 0.28;
+          }
+          nextSoundscape = {
+            enabled: true,
+            presetId: matchedCombo.id,
+            layers: { ...matchedCombo.layers },
+          };
+        }
+      }
+
+      const activeEmpColor = options.applyVisualStyle
+        ? sd.emphasisColor
+        : p.typography.emphasisColor;
+      const activeEmpStyle = options.applyVisualStyle
+        ? sd.emphasisStyle
+        : p.typography.emphasisStyle;
+      const activeEmpScale = options.applyVisualStyle
+        ? sd.emphasisScale
+        : p.typography.emphasisScale;
+
+      let nextCues: SubtitleCue[];
+      if (result.generatedTranscriptFromAudio || p.cues.length === 0) {
+        const stamp = Date.now();
+        nextCues = result.cues.map((rc, idx) => {
+          const textVal = (rc.formattedText || rc.text || '').trim();
+          const wordStyles: Record<number, WordStyleOverride> = {};
+          if (options.selectEmphasisWords) {
+            for (const wi of rc.emphasizedWordIndices) {
+              const custom = rc.wordEmphasisStyles?.find((ws) => ws.wordIndex === wi);
+              wordStyles[wi] = {
+                emphasized: true,
+                color: custom?.color || activeEmpColor,
+                style: custom?.style || activeEmpStyle,
+                scale: custom?.scale || activeEmpScale,
+              };
+            }
+          }
+          const startSec = rc.startSec ?? idx * 2.0;
+          const endSec = rc.endSec ?? startSec + 1.8;
+          return {
+            id: `ai-cue-${idx + 1}-${stamp}`,
+            index: idx + 1,
+            startSec,
+            endSec,
+            text: textVal,
+            wordStyles,
+            customAnimation: options.applyVisualStyle ? rc.cueAnimationOverride ?? null : null,
+            customTransition: options.applyVisualStyle ? rc.cueTransitionOverride ?? null : null,
+            customScale: options.applyVisualStyle ? rc.cueScaleBoost ?? null : null,
+          };
+        });
+      } else {
+        nextCues = p.cues.map((orig, idx) => {
+          const aiCue =
+            result.cues.find(
+              (rc) => (rc.cueId && rc.cueId === orig.id) || rc.index === orig.index
+            ) || result.cues[idx];
+          if (!aiCue) return orig;
+
+          const nextText =
+            options.optimizeLineBreaks && aiCue.formattedText?.trim()
+              ? aiCue.formattedText.trim()
+              : orig.text;
+
+          const origWordCount = tokenizeCueText(orig.text).flatWords.length;
+          const nextWordCount = tokenizeCueText(nextText).flatWords.length;
+
+          let nextStart = orig.startSec;
+          let nextEnd = orig.endSec;
+          let nextWordTimings = orig.wordTimings;
+
+          if (
+            options.transcribeOrRefineTiming &&
+            aiCue.startSec != null &&
+            aiCue.endSec != null &&
+            aiCue.endSec > aiCue.startSec + 0.1
+          ) {
+            const oldStart = orig.startSec;
+            const oldDur = orig.endSec - orig.startSec;
+            nextStart = aiCue.startSec;
+            nextEnd = aiCue.endSec;
+            const newDur = nextEnd - nextStart;
+            if (
+              nextWordTimings &&
+              nextWordTimings.length > 0 &&
+              oldDur > 0.02 &&
+              newDur > 0.02 &&
+              origWordCount === nextWordCount
+            ) {
+              nextWordTimings = nextWordTimings.map((wt) => {
+                const relS = Math.max(0, Math.min(1, (wt.startSec - oldStart) / oldDur));
+                const relE = Math.max(relS, Math.min(1, (wt.endSec - oldStart) / oldDur));
+                const mappedS = Number((nextStart + relS * newDur).toFixed(3));
+                const mappedE = Number(
+                  Math.max(mappedS + 0.02, Math.min(nextEnd, nextStart + relE * newDur)).toFixed(3)
+                );
+                return { startSec: mappedS, endSec: mappedE };
+              });
+            }
+          } else if (origWordCount !== nextWordCount) {
+            nextWordTimings = null;
+          }
+
+          let nextWordStyles = orig.wordStyles;
+          if (options.selectEmphasisWords) {
+            const fresh: Record<number, WordStyleOverride> = {};
+            for (const wi of aiCue.emphasizedWordIndices) {
+              if (wi >= 0 && wi < nextWordCount) {
+                const custom = aiCue.wordEmphasisStyles?.find((ws) => ws.wordIndex === wi);
+                fresh[wi] = {
+                  emphasized: true,
+                  color: custom?.color || activeEmpColor,
+                  style: custom?.style || activeEmpStyle,
+                  scale: custom?.scale || activeEmpScale,
+                };
+              }
+            }
+            nextWordStyles = fresh;
+          }
+
+          return {
+            ...orig,
+            startSec: nextStart,
+            endSec: nextEnd,
+            text: nextText,
+            wordStyles: nextWordStyles,
+            wordTimings: nextWordTimings,
+            customAnimation: options.applyVisualStyle
+              ? aiCue.cueAnimationOverride ?? orig.customAnimation ?? null
+              : orig.customAnimation,
+            customTransition: options.applyVisualStyle
+              ? aiCue.cueTransitionOverride ?? orig.customTransition ?? null
+              : orig.customTransition,
+            customScale: options.applyVisualStyle
+              ? aiCue.cueScaleBoost ?? orig.customScale ?? null
+              : orig.customScale,
+          };
+        });
+      }
+
+      if (nextCues[0]) {
+        firstCueId = nextCues[0].id;
+        firstCueStart = nextCues[0].startSec;
+      }
+
+      return {
+        ...p,
+        cues: nextCues,
+        typography: nextTypography,
+        motion: nextMotion,
+        background: nextBg,
+        effects: nextEffects,
+        progressBar: nextProgressBar,
+        soundscape: nextSoundscape,
+      };
+    });
+
+    if (firstCueId) {
+      setSelectedCueId(firstCueId);
+      seekTo(firstCueStart + 0.05);
+    }
+  };
+
   const handleExportProjectJson = () => {
     const { blob, filename } = exportProjectJsonBlob(project);
     const url = URL.createObjectURL(blob);
@@ -1354,10 +1538,10 @@ export default function App() {
     return idx >= 0 && idx < project.cues.length - 1;
   }, [project.cues, selectedCueId]);
 
-  // Tính năng lượng âm thanh theo thời gian: PreviewStage tự gọi với thời gian mượt từng khung hình
-  const tinhNangLuongAmThanh = useCallback(
-    (t: number) => sampleAudioEnergy(audioEnvelope, t * voicePlaybackRate),
-    [audioEnvelope, voicePlaybackRate]
+  const audioEnergy = useMemo(
+    () =>
+      sampleAudioEnergy(audioEnvelope, currentTimeSec * voicePlaybackRate) + fontsTick * 0,
+    [audioEnvelope, currentTimeSec, voicePlaybackRate, fontsTick]
   );
 
   const handleChangeSharedEmphasisPreset = useCallback(
@@ -1397,8 +1581,7 @@ export default function App() {
 
       handleUpdateCue(cueId, { wordStyles: nextStyles });
       setSelectedCueId(cueId);
-      const thoiGianNay = thoiGianThatRef.current;
-      if (thoiGianNay < target.startSec || thoiGianNay > target.endSec) {
+      if (currentTimeSec < target.startSec || currentTimeSec > target.endSec) {
         seekTo(target.startSec + Math.min(0.35, (target.endSec - target.startSec) * 0.4));
       }
     },
@@ -1407,15 +1590,15 @@ export default function App() {
       project.typography,
       sharedEmphasisPreset,
       handleChangeSharedEmphasisPreset,
+      currentTimeSec,
       seekTo,
     ]
   );
 
   const handleCenterInTikTokSafeZone = useCallback(() => {
     setShowSafeGuides(true);
-    const thoiGianNay = thoiGianThatRef.current;
     const activeCue = project.cues.find(
-      (c) => thoiGianNay >= c.startSec && thoiGianNay <= c.endSec
+      (c) => currentTimeSec >= c.startSec && currentTimeSec <= c.endSec
     );
     const targetCue = activeCue || project.cues.find((c) => c.id === selectedCueId) || null;
     if (targetCue?.customPos) {
@@ -1442,7 +1625,7 @@ export default function App() {
         { coalesceKey: 'center-safe-global' }
       );
     }
-  }, [project.cues, selectedCueId, setProject]);
+  }, [project.cues, currentTimeSec, selectedCueId, setProject]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1458,6 +1641,9 @@ export default function App() {
         if (shortcutsOpen) {
           e.preventDefault();
           setShortcutsOpen(false);
+        } else if (aiDirectorOpen) {
+          e.preventDefault();
+          setAiDirectorOpen(false);
         } else if (templatesOpen) {
           e.preventDefault();
           setTemplatesOpen(false);
@@ -1499,13 +1685,13 @@ export default function App() {
 
       if (e.key === '?' || e.key === 'F1') {
         e.preventDefault();
-        if (!importOpen && !exportOpen && !templatesOpen) {
+        if (!importOpen && !exportOpen && !templatesOpen && !aiDirectorOpen) {
           setShortcutsOpen((prev) => !prev);
         }
         return;
       }
 
-      if (importOpen || exportOpen || shortcutsOpen || templatesOpen) return;
+      if (importOpen || exportOpen || shortcutsOpen || templatesOpen || aiDirectorOpen) return;
 
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
         const key = e.key.toLowerCase();
@@ -1533,14 +1719,14 @@ export default function App() {
       if (e.code === 'ArrowLeft') {
         e.preventDefault();
         setIsPlaying(false);
-        seekTo(thoiGianThatRef.current - (e.shiftKey ? 0.5 : 1 / 30));
+        seekTo(currentTimeSec - (e.shiftKey ? 0.5 : 1 / 30));
         return;
       }
 
       if (e.code === 'ArrowRight') {
         e.preventDefault();
         setIsPlaying(false);
-        seekTo(thoiGianThatRef.current + (e.shiftKey ? 0.5 : 1 / 30));
+        seekTo(currentTimeSec + (e.shiftKey ? 0.5 : 1 / 30));
         return;
       }
 
@@ -1618,21 +1804,8 @@ export default function App() {
     }
   };
 
-  const [rongPanelTrai, datRongPanelTrai, datLaiRongPanelTrai, rongPanelTraiRef] = useKichThuocPanel('kinetic.rongPanelTrai', 320, 200, 900);
-  const [rongPanelPhai, datRongPanelPhai, datLaiRongPanelPhai, rongPanelPhaiRef] = useKichThuocPanel('kinetic.rongPanelPhai', 368, 260, 900);
-  const [caoTimeline, datCaoTimeline, datLaiCaoTimeline] = useKichThuocPanel('kinetic.caoTimeline', 184, 150, 700);
-
   return (
-    <div
-      className="h-[100dvh] w-screen overflow-hidden bg-[#0B0C0F] text-[#F4F5F7] flex flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
-      style={
-        {
-          '--rong-trai': `${rongPanelTrai}px`,
-          '--rong-phai': `${rongPanelPhai}px`,
-          '--cao-timeline': `${caoTimeline}px`,
-        } as CSSProperties
-      }
-    >
+    <div className="h-[100dvh] w-screen overflow-hidden bg-[#0B0C0F] text-[#F4F5F7] flex flex-col">
       <audio ref={audioElRef} preload="auto" />
       <audio ref={bgAudioElRef} loop preload="auto" />
 
@@ -1656,6 +1829,10 @@ export default function App() {
         onImportProjectJson={handleImportProjectJson}
         onOpenImport={() => setImportOpen(true)}
         onOpenTemplates={() => setTemplatesOpen(true)}
+        onOpenAiDirector={() => {
+          setIsPlaying(false);
+          setAiDirectorOpen(true);
+        }}
         onResetDemo={handleResetDemo}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onOpenExport={() => {
@@ -1712,33 +1889,33 @@ export default function App() {
           onMergeNextCue={handleMergeNextCue}
           onExportSrt={handleExportSrt}
           onOpenImport={() => setImportOpen(true)}
+          onOpenAiDirector={() => {
+            setIsPlaying(false);
+            setAiDirectorOpen(true);
+          }}
           onQuickUploadSrt={handleUploadSrtFile}
           onQuickUploadAudio={handleUploadAudioFile}
           className={mobileSection === 'cues' ? 'flex-1 lg:flex-none' : 'hidden lg:flex'}
-        />
-        <DuongKeoCoGian
-          className="hidden lg:block"
-            huong="ngang"
-            nhan="Đổi độ rộng danh sách câu"
-            onKeo={(d) => datRongPanelTrai((cu) => Math.min(cu + d, window.innerWidth - rongPanelPhaiRef.current - 360))}
-            onDatLai={datLaiRongPanelTrai}
         />
 
         <PreviewStage
           project={project}
           projectName={project.name}
+          currentTimeSec={currentTimeSec}
           totalDurationSec={totalDurationSec}
           isPlaying={isPlaying}
           isLooping={isLooping}
           isMuted={isMuted}
-          tinhNangLuongAmThanh={tinhNangLuongAmThanh}
+          audioEnergy={audioEnergy}
           fontLoadTick={fontsTick}
           selectedCueId={selectedCueId}
-          tinhKhungNenLap={computeBgLoopFrame}
+          bgVideoElement={computeBgLoopFrame(currentTimeSec).primary}
+          bgVideoSecondary={computeBgLoopFrame(currentTimeSec).secondary}
+          bgVideoBlendAlpha={computeBgLoopFrame(currentTimeSec).blendAlpha}
           onTogglePlay={() => setIsPlaying((p) => !p)}
           onStepFrame={(delta) => {
             setIsPlaying(false);
-            seekTo(thoiGianThatRef.current + delta / 30);
+            seekTo(currentTimeSec + delta / 30);
           }}
           onSeek={(t) => {
             setIsPlaying(false);
@@ -1769,13 +1946,6 @@ export default function App() {
           onToggleGuides={() => setShowSafeGuides((v) => !v)}
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => setIsFullscreen((v) => !v)}
-        />
-        <DuongKeoCoGian
-          className="hidden lg:block"
-            huong="ngang"
-            nhan="Đổi độ rộng bảng chỉnh sửa"
-            onKeo={(d) => datRongPanelPhai((cu) => Math.min(cu - d, window.innerWidth - rongPanelTraiRef.current - 360))}
-            onDatLai={datLaiRongPanelPhai}
         />
 
         <InspectorPanel
@@ -1916,9 +2086,9 @@ export default function App() {
         {mobileSection === 'timeline' && (
           <div className="flex-1 flex flex-col justify-center bg-[#111318] lg:hidden min-h-0">
             <TimelineDock
-          khoaDuAn={project.name}
               cues={project.cues}
               selectedCueId={selectedCueId}
+              currentTimeSec={currentTimeSec}
               totalDurationSec={totalDurationSec}
               audioDurationSec={effectiveAudioDurationSec}
               waveformPeaks={waveformPeaks}
@@ -1945,17 +2115,10 @@ export default function App() {
       </main>
 
       {/* Desktop Bottom Timeline Dock */}
-        <DuongKeoCoGian
-          className="hidden lg:block"
-          huong="doc"
-          nhan="Đổi chiều cao timeline"
-          onKeo={(d) => datCaoTimeline((cu) => Math.min(cu - d, window.innerHeight - 56 - 260))}
-          onDatLai={datLaiCaoTimeline}
-        />
       <TimelineDock
-          khoaDuAn={project.name}
         cues={project.cues}
         selectedCueId={selectedCueId}
+        currentTimeSec={currentTimeSec}
         totalDurationSec={totalDurationSec}
         audioDurationSec={effectiveAudioDurationSec}
         waveformPeaks={waveformPeaks}
@@ -1981,7 +2144,7 @@ export default function App() {
       {/* Mobile Bottom Thumb Navigation Bar */}
       <nav
         aria-label="Mobile studio tabs"
-        className="lg:hidden h-[calc(3.5rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] bg-[#111318] border-t border-white/10 grid grid-cols-4 shrink-0"
+        className="lg:hidden h-14 bg-[#111318] border-t border-white/10 grid grid-cols-4 shrink-0"
       >
         <button
           type="button"
@@ -2030,7 +2193,6 @@ export default function App() {
 
       <OfflineIndicator />
 
-      <Suspense fallback={null}>
       {importOpen && (
         <ImportSrtModal
           isOpen={importOpen}
@@ -2061,7 +2223,6 @@ export default function App() {
         />
       )}
 
-      {templatesOpen && (
       <StyleTemplatesModal
         isOpen={templatesOpen}
         typography={project.typography}
@@ -2070,12 +2231,22 @@ export default function App() {
         onApplyTemplate={handleApplyTemplate}
         onClose={() => setTemplatesOpen(false)}
       />
-      )}
 
-      {shortcutsOpen && (
-        <ShortcutsModal isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      )}
-      </Suspense>
+      <AiDirectorModal
+        isOpen={aiDirectorOpen}
+        cues={project.cues}
+        audioBlob={audioBlob}
+        audioName={audioName}
+        audioDurationSec={effectiveAudioDurationSec}
+        voicePlaybackRate={voicePlaybackRate}
+        aspectRatio={project.aspectRatio}
+        onClose={() => setAiDirectorOpen(false)}
+        onUploadAudio={handleUploadAudioFile}
+        onUploadSrtFile={handleUploadSrtFile}
+        onApplyResult={handleApplyAiDirection}
+      />
+
+      <ShortcutsModal isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );
 }

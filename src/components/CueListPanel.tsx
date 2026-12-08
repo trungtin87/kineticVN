@@ -13,6 +13,7 @@ import {
   Scissors,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -42,6 +43,7 @@ interface CueListPanelProps {
   onMergeNextCue?: (cueId: string) => void;
   onExportSrt?: () => void;
   onOpenImport: () => void;
+  onOpenAiDirector?: () => void;
   onQuickUploadSrt: (file: File) => void;
   onQuickUploadAudio: (file: File) => void;
   className?: string;
@@ -70,6 +72,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
   onMergeNextCue,
   onExportSrt,
   onOpenImport,
+  onOpenAiDirector,
   onQuickUploadSrt,
   onQuickUploadAudio,
   className = '',
@@ -91,7 +94,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
       <div className="p-3.5 border-b border-white/8 space-y-2.5 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xs font-semibold text-[#E2E5EC]">Nguồn dữ liệu</h2>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5">
             {onExportSrt && cues.length > 0 && (
               <button
                 type="button"
@@ -100,7 +103,18 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
                 className="text-[11px] font-medium text-[#38BDF8] hover:text-[#7DD3FC] transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1"
               >
                 <Download className="w-3 h-3" />
-                <span>Xuất .SRT</span>
+                <span>.SRT</span>
+              </button>
+            )}
+            {onOpenAiDirector && (
+              <button
+                type="button"
+                onClick={onOpenAiDirector}
+                title="AI tự đọc SRT & Audio để chọn từ nhấn và chỉnh video"
+                className="px-2 py-0.5 rounded bg-[#A855F7]/18 hover:bg-[#A855F7]/28 border border-[#A855F7]/45 text-xs font-semibold text-[#E9D5FF] hover:text-white transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1"
+              >
+                <Sparkles className="w-3 h-3 text-[#C084FC]" />
+                <span>AI</span>
               </button>
             )}
             <button

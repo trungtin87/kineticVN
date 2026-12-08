@@ -6,11 +6,15 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
+import { AiDirectorHttpError, runAiDirector } from './server/aiDirector';
+import { AiDirectorCueInput, AiDirectorRequestOptions } from './src/types/aiDirector';
 
 const PORT = 3000;
 const JOBS_ROOT = '/tmp/kt-render-jobs';
+const AI_UPLOADS_ROOT = '/tmp/kt-ai-uploads';
 
 fs.mkdirSync(JOBS_ROOT, { recursive: true });
+fs.mkdirSync(AI_UPLOADS_ROOT, { recursive: true });
 
 interface RenderJob {
   id: string;
@@ -285,11 +289,75 @@ function assignJobId(
   next();
 }
 
+const aiUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => {
+      fs.mkdirSync(AI_UPLOADS_ROOT, { recursive: true });
+      cb(null, AI_UPLOADS_ROOT);
+    },
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname || '').slice(0, 10) || '.bin';
+      cb(null, `ai-${crypto.randomUUID()}${ext}`);
+    },
+  }),
+  limits: { fileSize: 60 * 1024 * 1024 },
+});
+
 async function startServer() {
   const app = express();
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  // AI Director multimodal endpoint: reads SRT/cues + listens to Audio via Gemini
+  app.post('/api/ai/direct', aiUpload.single('audio'), async (req, res) => {
+    const tempAudioPath = req.file?.path || null;
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      let cues: AiDirectorCueInput[] = [];
+      if (typeof body.cuesJson === 'string' && body.cuesJson.trim()) {
+        const parsedCues = JSON.parse(body.cuesJson);
+        if (Array.isArray(parsedCues)) {
+          cues = parsedCues;
+        }
+      }
+
+      let options: AiDirectorRequestOptions = {
+        selectEmphasisWords: true,
+        applyVisualStyle: true,
+        optimizeLineBreaks: true,
+        transcribeOrRefineTiming: false,
+      };
+      if (typeof body.optionsJson === 'string' && body.optionsJson.trim()) {
+        options = { ...options, ...JSON.parse(body.optionsJson) };
+      }
+
+      const srtText = typeof body.srtText === 'string' ? body.srtText : undefined;
+
+      const result = await runAiDirector({
+        audioPath: tempAudioPath,
+        audioMimeType: req.file?.mimetype,
+        audioFilename: req.file?.originalname || null,
+        srtText,
+        cues,
+        options,
+      });
+
+      res.json(result);
+    } catch (err) {
+      if (err instanceof AiDirectorHttpError) {
+        res.status(err.status).json({ error: err.message, code: err.code });
+        return;
+      }
+      const message =
+        err instanceof Error ? err.message : 'Lỗi không xác định khi gọi AI Đạo Diễn.';
+      res.status(500).json({ error: message });
+    } finally {
+      if (tempAudioPath) {
+        fs.rmSync(tempAudioPath, { force: true });
+      }
+    }
   });
 
   // Package & download clean project source code archive (.zip)
