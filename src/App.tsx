@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioWaveform, Captions, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { CueListPanel } from './components/CueListPanel';
 import { AiDirectorModal } from './components/AiDirectorModal';
+import { DuongKeoCoGian } from './components/DuongKeoCoGian';
 import { ExportModal } from './components/ExportModal';
 import { ImportSrtModal } from './components/ImportSrtModal';
 import { InspectorPanel } from './components/InspectorPanel';
@@ -11,6 +12,8 @@ import { ShortcutsModal } from './components/ShortcutsModal';
 import { StyleTemplatesModal } from './components/StyleTemplatesModal';
 import { TimelineDock } from './components/TimelineDock';
 import { InspectorTab, TopBar } from './components/TopBar';
+import { useKichThuocPanel } from './hooks/useKichThuocPanel';
+import { khoThoiGian } from './utils/khoThoiGian';
 import { AiDirectorRequestOptions, AiDirectorResult } from './types/aiDirector';
 import {
   AspectRatioId,
@@ -172,6 +175,33 @@ export default function App() {
   const autosaveReadyRef = useRef(false);
   const syncBadgeTimerRef = useRef<number | null>(null);
   const voicePlaybackRateRef = useRef(1);
+  const lastUiTimePushRef = useRef(0);
+
+  const [rongTrai, datRongTrai, datLaiRongTrai] = useKichThuocPanel(
+    'kinetic.rongTrai.v1',
+    320,
+    240,
+    520
+  );
+  const [rongPhai, datRongPhai, datLaiRongPhai] = useKichThuocPanel(
+    'kinetic.rongPhai.v1',
+    368,
+    280,
+    560
+  );
+  const [caoTimeline, datCaoTimeline, datLaiCaoTimeline] = useKichThuocPanel(
+    'kinetic.caoTimeline.v1',
+    160,
+    112,
+    340
+  );
+
+  useEffect(() => {
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--rong-trai', `${rongTrai}px`);
+    rootStyle.setProperty('--rong-phai', `${rongPhai}px`);
+    rootStyle.setProperty('--cao-timeline', `${caoTimeline}px`);
+  }, [rongTrai, rongPhai, caoTimeline]);
 
   useEffect(() => {
     isPreviewingSoundscapeRef.current = isPreviewingSoundscape;
@@ -574,8 +604,9 @@ export default function App() {
   );
 
   useEffect(() => {
-    syncBgVideosAtTime(currentTimeSec, isPlaying);
-    syncBgAudioAtTime(currentTimeSec, isPlaying);
+    const tNow = khoThoiGian.lay();
+    syncBgVideosAtTime(tNow, isPlaying);
+    syncBgAudioAtTime(tNow, isPlaying);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     isMuted,
@@ -644,7 +675,9 @@ export default function App() {
   const seekTo = useCallback(
     (nextTime: number) => {
       const clamped = Math.max(0, Math.min(totalDurationSec, nextTime));
+      khoThoiGian.dat(clamped);
       setCurrentTimeSec(clamped);
+      lastUiTimePushRef.current = performance.now();
       if (audioElRef.current && clamped < effectiveAudioDurationSec) {
         audioElRef.current.currentTime = Math.min(
           audioDurationSec,
@@ -668,6 +701,7 @@ export default function App() {
   useEffect(() => {
     if (!isPlaying) {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      setCurrentTimeSec(khoThoiGian.lay());
       audioElRef.current?.pause();
       if (!isPreviewingSoundscapeRef.current) {
         bgAudioElRef.current?.pause();
@@ -687,53 +721,64 @@ export default function App() {
       setIsPreviewingSoundscape(false);
     }
 
+    const startT = khoThoiGian.lay();
     const audio = audioElRef.current as
       | (HTMLAudioElement & {
           webkitPreservesPitch?: boolean;
           mozPreservesPitch?: boolean;
         })
       | null;
-    if (audio && currentTimeSec < effectiveAudioDurationSec) {
+    if (audio && startT < effectiveAudioDurationSec) {
       audio.playbackRate = voicePlaybackRate;
       audio.preservesPitch = true;
       audio.webkitPreservesPitch = true;
       audio.mozPreservesPitch = true;
-      audio.currentTime = Math.min(audioDurationSec, currentTimeSec * voicePlaybackRate);
+      audio.currentTime = Math.min(audioDurationSec, startT * voicePlaybackRate);
       audio.play().catch(() => {});
     }
-    syncBgVideosAtTime(currentTimeSec, true);
-    syncBgAudioAtTime(currentTimeSec, true);
+    syncBgVideosAtTime(startT, true);
+    syncBgAudioAtTime(startT, true);
 
     lastFrameTsRef.current = performance.now();
+    lastUiTimePushRef.current = lastFrameTsRef.current;
 
     const tick = (now: number) => {
       const dt = (now - lastFrameTsRef.current) / 1000;
       lastFrameTsRef.current = now;
 
-      setCurrentTimeSec((prev) => {
-        let next = prev + dt;
-        if (audio && !audio.paused && !audio.ended && next < effectiveAudioDurationSec) {
-          next = audio.currentTime / voicePlaybackRate;
-        }
-        if (next >= totalDurationSec) {
-          if (isLooping) {
-            if (audio) {
-              audio.playbackRate = voicePlaybackRate;
-              audio.currentTime = 0;
-              audio.play().catch(() => {});
-            }
-            syncBgVideosAtTime(0, true);
-            syncBgAudioAtTime(0, true);
-            return 0;
-          } else {
-            setIsPlaying(false);
-            return totalDurationSec;
+      let next = khoThoiGian.lay() + dt;
+      if (audio && !audio.paused && !audio.ended && next < effectiveAudioDurationSec) {
+        next = audio.currentTime / voicePlaybackRate;
+      }
+
+      if (next >= totalDurationSec) {
+        if (isLooping) {
+          if (audio) {
+            audio.playbackRate = voicePlaybackRate;
+            audio.currentTime = 0;
+            audio.play().catch(() => {});
           }
+          next = 0;
+          khoThoiGian.dat(0);
+          setCurrentTimeSec(0);
+          lastUiTimePushRef.current = now;
+          syncBgVideosAtTime(0, true);
+          syncBgAudioAtTime(0, true);
+        } else {
+          khoThoiGian.dat(totalDurationSec);
+          setCurrentTimeSec(totalDurationSec);
+          setIsPlaying(false);
+          return;
+        }
+      } else {
+        khoThoiGian.dat(next);
+        if (now - lastUiTimePushRef.current >= 120) {
+          lastUiTimePushRef.current = now;
+          setCurrentTimeSec(next);
         }
         syncBgVideosAtTime(next, true);
         syncBgAudioAtTime(next, true);
-        return next;
-      });
+      }
 
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -962,7 +1007,7 @@ export default function App() {
     const res =
       splitWordCount !== undefined && splitWordCount >= 1
         ? splitCueAtWordBoundary(targetCue, splitWordCount)
-        : splitCueAtTime(targetCue, currentTimeSec);
+        : splitCueAtTime(targetCue, khoThoiGian.lay());
     if (!res) return;
     const [first, second] = res;
     setProject((p) => {
@@ -1050,17 +1095,16 @@ export default function App() {
         { coalesceKey }
       );
 
-      setCurrentTimeSec((prevT) => {
-        const scaled = Math.max(0, prevT * ratio);
-        const audio = audioElRef.current;
-        if (audio) {
-          audio.playbackRate = clampedNext;
-          if (scaled < audioDurationSec / clampedNext) {
-            audio.currentTime = Math.min(audioDurationSec, scaled * clampedNext);
-          }
+      const scaled = Math.max(0, khoThoiGian.lay() * ratio);
+      khoThoiGian.dat(scaled);
+      setCurrentTimeSec(scaled);
+      const audio = audioElRef.current;
+      if (audio) {
+        audio.playbackRate = clampedNext;
+        if (scaled < audioDurationSec / clampedNext) {
+          audio.currentTime = Math.min(audioDurationSec, scaled * clampedNext);
         }
-        return scaled;
-      });
+      }
     },
     [setProject, voicePlaybackRate, audioDurationSec]
   );
@@ -1538,10 +1582,9 @@ export default function App() {
     return idx >= 0 && idx < project.cues.length - 1;
   }, [project.cues, selectedCueId]);
 
-  const audioEnergy = useMemo(
-    () =>
-      sampleAudioEnergy(audioEnvelope, currentTimeSec * voicePlaybackRate) + fontsTick * 0,
-    [audioEnvelope, currentTimeSec, voicePlaybackRate, fontsTick]
+  const tinhNangLuongAmThanh = useCallback(
+    (t: number) => sampleAudioEnergy(audioEnvelope, t * voicePlaybackRate) + fontsTick * 0,
+    [audioEnvelope, voicePlaybackRate, fontsTick]
   );
 
   const handleChangeSharedEmphasisPreset = useCallback(
@@ -1581,7 +1624,8 @@ export default function App() {
 
       handleUpdateCue(cueId, { wordStyles: nextStyles });
       setSelectedCueId(cueId);
-      if (currentTimeSec < target.startSec || currentTimeSec > target.endSec) {
+      const nowT = khoThoiGian.lay();
+      if (nowT < target.startSec || nowT > target.endSec) {
         seekTo(target.startSec + Math.min(0.35, (target.endSec - target.startSec) * 0.4));
       }
     },
@@ -1590,15 +1634,15 @@ export default function App() {
       project.typography,
       sharedEmphasisPreset,
       handleChangeSharedEmphasisPreset,
-      currentTimeSec,
       seekTo,
     ]
   );
 
   const handleCenterInTikTokSafeZone = useCallback(() => {
     setShowSafeGuides(true);
+    const nowT = khoThoiGian.lay();
     const activeCue = project.cues.find(
-      (c) => currentTimeSec >= c.startSec && currentTimeSec <= c.endSec
+      (c) => nowT >= c.startSec && nowT <= c.endSec
     );
     const targetCue = activeCue || project.cues.find((c) => c.id === selectedCueId) || null;
     if (targetCue?.customPos) {
@@ -1625,7 +1669,7 @@ export default function App() {
         { coalesceKey: 'center-safe-global' }
       );
     }
-  }, [project.cues, currentTimeSec, selectedCueId, setProject]);
+  }, [project.cues, selectedCueId, setProject]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1719,14 +1763,14 @@ export default function App() {
       if (e.code === 'ArrowLeft') {
         e.preventDefault();
         setIsPlaying(false);
-        seekTo(currentTimeSec - (e.shiftKey ? 0.5 : 1 / 30));
+        seekTo(khoThoiGian.lay() - (e.shiftKey ? 0.5 : 1 / 30));
         return;
       }
 
       if (e.code === 'ArrowRight') {
         e.preventDefault();
         setIsPlaying(false);
-        seekTo(currentTimeSec + (e.shiftKey ? 0.5 : 1 / 30));
+        seekTo(khoThoiGian.lay() + (e.shiftKey ? 0.5 : 1 / 30));
         return;
       }
 
@@ -1898,24 +1942,29 @@ export default function App() {
           className={mobileSection === 'cues' ? 'flex-1 lg:flex-none' : 'hidden lg:flex'}
         />
 
+        <DuongKeoCoGian
+          huong="ngang"
+          onKeo={(dx) => datRongTrai((w) => w + dx)}
+          onDatLai={datLaiRongTrai}
+          nhan="Đổi độ rộng danh sách câu"
+          className="hidden lg:block"
+        />
+
         <PreviewStage
           project={project}
           projectName={project.name}
-          currentTimeSec={currentTimeSec}
           totalDurationSec={totalDurationSec}
           isPlaying={isPlaying}
           isLooping={isLooping}
           isMuted={isMuted}
-          audioEnergy={audioEnergy}
+          tinhNangLuongAmThanh={tinhNangLuongAmThanh}
           fontLoadTick={fontsTick}
           selectedCueId={selectedCueId}
-          bgVideoElement={computeBgLoopFrame(currentTimeSec).primary}
-          bgVideoSecondary={computeBgLoopFrame(currentTimeSec).secondary}
-          bgVideoBlendAlpha={computeBgLoopFrame(currentTimeSec).blendAlpha}
+          tinhKhungNenLap={computeBgLoopFrame}
           onTogglePlay={() => setIsPlaying((p) => !p)}
           onStepFrame={(delta) => {
             setIsPlaying(false);
-            seekTo(currentTimeSec + delta / 30);
+            seekTo(khoThoiGian.lay() + delta / 30);
           }}
           onSeek={(t) => {
             setIsPlaying(false);
@@ -1946,6 +1995,14 @@ export default function App() {
           onToggleGuides={() => setShowSafeGuides((v) => !v)}
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+        />
+
+        <DuongKeoCoGian
+          huong="ngang"
+          onKeo={(dx) => datRongPhai((w) => w - dx)}
+          onDatLai={datLaiRongPhai}
+          nhan="Đổi độ rộng bảng chỉnh sửa"
+          className="hidden lg:block"
         />
 
         <InspectorPanel
@@ -2086,9 +2143,9 @@ export default function App() {
         {mobileSection === 'timeline' && (
           <div className="flex-1 flex flex-col justify-center bg-[#111318] lg:hidden min-h-0">
             <TimelineDock
+              khoaDuAn={project.name}
               cues={project.cues}
               selectedCueId={selectedCueId}
-              currentTimeSec={currentTimeSec}
               totalDurationSec={totalDurationSec}
               audioDurationSec={effectiveAudioDurationSec}
               waveformPeaks={waveformPeaks}
@@ -2114,11 +2171,19 @@ export default function App() {
         )}
       </main>
 
+      <DuongKeoCoGian
+        huong="doc"
+        onKeo={(dy) => datCaoTimeline((h) => h - dy)}
+        onDatLai={datLaiCaoTimeline}
+        nhan="Đổi chiều cao Timeline"
+        className="hidden lg:block"
+      />
+
       {/* Desktop Bottom Timeline Dock */}
       <TimelineDock
+        khoaDuAn={project.name}
         cues={project.cues}
         selectedCueId={selectedCueId}
-        currentTimeSec={currentTimeSec}
         totalDurationSec={totalDurationSec}
         audioDurationSec={effectiveAudioDurationSec}
         waveformPeaks={waveformPeaks}

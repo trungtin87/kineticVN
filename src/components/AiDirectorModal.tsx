@@ -26,6 +26,7 @@ import {
 import { formatTimecodeShort, tokenizeCueText } from '../utils/srtParser';
 import { STYLE_TEMPLATES } from '../utils/styleTemplates';
 import { SOUNDSCAPE_COMBOS } from '../utils/soundscapeLibrary';
+import { useHopThoai } from '../hooks/useHopThoai';
 
 interface AiDirectorModalProps {
   isOpen: boolean;
@@ -127,6 +128,9 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
       soundscapeName: sc?.name || null,
     };
   }, [result]);
+
+  const khungRef = useRef<HTMLDivElement>(null);
+  useHopThoai(isOpen, isAnalyzing ? null : onClose, khungRef);
 
   if (!isOpen) return null;
 
@@ -239,7 +243,10 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
       aria-modal="true"
       aria-label="AI Đạo Diễn tự động"
     >
-      <div className="w-full sm:max-w-3xl max-h-[94dvh] sm:max-h-[90dvh] bg-[#14171F] border border-white/12 rounded-t-2xl sm:rounded-xl shadow-2xl flex flex-col overflow-hidden">
+      <div
+        ref={khungRef}
+        className="w-full sm:max-w-3xl max-h-[94dvh] sm:max-h-[90dvh] bg-[#14171F] border border-white/12 rounded-t-2xl sm:rounded-xl shadow-2xl flex flex-col overflow-hidden"
+      >
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-white/8 flex items-center justify-between gap-3 shrink-0 bg-[#11131A]">
           <div className="flex items-center gap-2.5 min-w-0">
