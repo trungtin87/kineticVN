@@ -1,7 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { taoTenFileXuatTheoThuTu } from '../utils/tenFileXuat';
 import { useHopThoai } from '../hooks/useHopThoai';
-import { AlertTriangle, CheckCircle2, Download, ExternalLink, Film, Layers, Loader2, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  Film,
+  Layers,
+  Loader2,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import {
   ASPECT_RATIOS,
   AspectRatioId,
@@ -136,7 +146,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [isDownloadingFile, setIsDownloadingFile] = useState(false);
   const [downloadPct, setDownloadPct] = useState(0);
   const [codecNote, setCodecNote] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
   const abortCtrlRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -289,6 +313,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   const checkServerAvailable = async (): Promise<boolean> => {
     if (import.meta.env.VITE_STATIC_HOST === 'true') return false;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 1500);
@@ -331,9 +356,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       setErrorMsg(null);
       setCodecNote(null);
       setDownloadInfo(null);
-      setStatusLabel('Đang tải font chữ Google Fonts & tài nguyên...');
+      const offlineNow = typeof navigator !== 'undefined' && !navigator.onLine;
+      setStatusLabel(
+        offlineNow
+          ? 'Đang chuẩn bị font chữ đã lưu ngoại tuyến...'
+          : 'Đang tải font chữ Google Fonts & tài nguyên...'
+      );
 
-      await Promise.all([
+      const fontPrepPromise = Promise.all([
         preloadProjectFonts([
           project.typography.fontFamily,
           ...project.cues.flatMap((c) => [
@@ -342,8 +372,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           ]),
         ]),
         preloadWatermarkImage(project.watermark?.enabled ? project.watermark.imageDataUrl : null),
-      ]);
-      await document.fonts.ready;
+      ]).then(() => document.fonts.ready);
+
+      if (offlineNow) {
+        await Promise.race([
+          fontPrepPromise.catch(() => {}),
+          new Promise<void>((resolve) => window.setTimeout(resolve, 2500)),
+        ]);
+      } else {
+        await fontPrepPromise;
+      }
       checkNotAborted();
 
       const serverReady = await checkServerAvailable();
@@ -729,6 +767,23 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         </div>
 
         <div className="p-5 space-y-5">
+          {!isOnline && (
+            <div className="px-3 py-2.5 bg-amber-500/12 border border-amber-400/25 rounded-md flex items-start gap-2.5 text-[11px] text-amber-100/95">
+              <WifiOff className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+              <div className="space-y-0.5 leading-relaxed">
+                <div className="font-semibold text-amber-200">
+                  Đang ở chế độ ngoại tuyến (không có mạng)
+                </div>
+                <p className="text-amber-100/85">
+                  Định dạng <strong>MP4</strong> xuất trực tiếp ngay trên điện thoại không cần mạng.{' '}
+                  {format === 'prores4444'
+                    ? 'MOV ProRes 4444 cần kết nối mạng hoặc đã tải sẵn bộ xuất dự phòng FFmpeg.'
+                    : 'Các font chữ chưa lưu tạm sẽ tự dùng font dự phòng của thiết bị.'}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Format Selection */}
           <div className="space-y-2">
             <label className="text-xs font-semibold text-[#E2E5EC] block">

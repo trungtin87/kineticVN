@@ -1,14 +1,36 @@
 import { StudioProject } from '../types/studio';
 
 const DB_NAME = 'kinetik_studio_db';
-const DB_VERSION = 1;
-const STORE_NAME = 'autosave';
+const DB_VERSION = 2;
+const STORE_AUTOSAVE = 'autosave';
+const STORE_MEDIA = 'media';
 const CURRENT_KEY = 'current_project';
+
+export type OfflineMediaSlot = 'voice_audio' | 'bg_video' | 'bg_audio';
+
+const MAX_AUDIO_BYTES = 60 * 1024 * 1024; // 60 MB
+const MAX_BG_VIDEO_BYTES = 160 * 1024 * 1024; // 160 MB
 
 export interface AutosaveSnapshot {
   project: StudioProject;
   audioBlob?: Blob | null;
   audioName?: string | null;
+  bgVideoBlob?: Blob | null;
+  bgVideoName?: string | null;
+  bgAudioBlob?: Blob | null;
+  bgAudioName?: string | null;
+  hasCustomBgAudio?: boolean;
+  savedAt: number;
+}
+
+interface StoredAutosaveRecord {
+  project: StudioProject;
+  audioName?: string | null;
+  bgVideoName?: string | null;
+  bgAudioName?: string | null;
+  hasCustomBgAudio?: boolean;
+  // Legacy v1 inline field kept for seamless read migration
+  audioBlob?: Blob | null;
   savedAt: number;
 }
 
@@ -21,8 +43,11 @@ function openStudioDb(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME);
+      if (!db.objectStoreNames.contains(STORE_AUTOSAVE)) {
+        db.createObjectStore(STORE_AUTOSAVE);
+      }
+      if (!db.objectStoreNames.contains(STORE_MEDIA)) {
+        db.createObjectStore(STORE_MEDIA);
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -30,51 +55,147 @@ function openStudioDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveAutosaveSnapshot(snapshot: AutosaveSnapshot): Promise<void> {
+/**
+ * Lightweight project metadata + cue autosave.
+ * Keeps heavy binary blobs in a separate `media` store so slider/text edits
+ * stay instantaneous on mobile devices even while offline.
+ */
+export async function saveAutosaveProjectMeta(meta: {
+  project: StudioProject;
+  audioName?: string | null;
+  bgVideoName?: string | null;
+  bgAudioName?: string | null;
+  hasCustomBgAudio?: boolean;
+  savedAt: number;
+}): Promise<boolean> {
   try {
     const db = await openStudioDb();
-    // Avoid storing overly large audio blobs (>60 MB) inside IndexedDB
-    const safeAudioBlob =
-      snapshot.audioBlob && snapshot.audioBlob.size <= 60 * 1024 * 1024
-        ? snapshot.audioBlob
-        : null;
-
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      store.put(
-        {
-          project: snapshot.project,
-          audioBlob: safeAudioBlob,
-          audioName: safeAudioBlob ? snapshot.audioName ?? null : null,
-          savedAt: snapshot.savedAt,
-        },
-        CURRENT_KEY
-      );
+      const tx = db.transaction(STORE_AUTOSAVE, 'readwrite');
+      const record: StoredAutosaveRecord = {
+        project: meta.project,
+        audioName: meta.audioName ?? null,
+        bgVideoName: meta.bgVideoName ?? null,
+        bgAudioName: meta.bgAudioName ?? null,
+        hasCustomBgAudio: Boolean(meta.hasCustomBgAudio),
+        savedAt: meta.savedAt,
+      };
+      tx.objectStore(STORE_AUTOSAVE).put(record, CURRENT_KEY);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
     db.close();
+    return true;
   } catch {
-    // Fallback quietly if private browsing disables IndexedDB
+    return false;
+  }
+}
+
+export async function saveOfflineMediaBlob(
+  slot: OfflineMediaSlot,
+  blob: Blob | null,
+  name?: string | null
+): Promise<boolean> {
+  try {
+    const maxBytes = slot === 'bg_video' ? MAX_BG_VIDEO_BYTES : MAX_AUDIO_BYTES;
+    const db = await openStudioDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA, 'readwrite');
+      const store = tx.objectStore(STORE_MEDIA);
+      if (!blob || blob.size > maxBytes) {
+        store.delete(slot);
+      } else {
+        store.put({ blob, name: name ?? null, size: blob.size, savedAt: Date.now() }, slot);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    return true;
+  } catch {
+    // Gracefully skip on private browsing or storage quota exhaustion
+    return false;
+  }
+}
+
+export async function saveAutosaveSnapshot(snapshot: AutosaveSnapshot): Promise<void> {
+  await saveAutosaveProjectMeta({
+    project: snapshot.project,
+    audioName: snapshot.audioName,
+    bgVideoName: snapshot.bgVideoName,
+    bgAudioName: snapshot.bgAudioName,
+    hasCustomBgAudio: snapshot.hasCustomBgAudio,
+    savedAt: snapshot.savedAt,
+  });
+  if (snapshot.audioBlob !== undefined) {
+    await saveOfflineMediaBlob('voice_audio', snapshot.audioBlob ?? null, snapshot.audioName);
+  }
+  if (snapshot.bgVideoBlob !== undefined) {
+    await saveOfflineMediaBlob('bg_video', snapshot.bgVideoBlob ?? null, snapshot.bgVideoName);
+  }
+  if (snapshot.bgAudioBlob !== undefined) {
+    await saveOfflineMediaBlob('bg_audio', snapshot.bgAudioBlob ?? null, snapshot.bgAudioName);
   }
 }
 
 export async function loadAutosaveSnapshot(): Promise<AutosaveSnapshot | null> {
   try {
     const db = await openStudioDb();
-    const res = await new Promise<AutosaveSnapshot | null>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.get(CURRENT_KEY);
-      req.onsuccess = () => resolve((req.result as AutosaveSnapshot) || null);
+    const record = await new Promise<StoredAutosaveRecord | null>((resolve, reject) => {
+      const tx = db.transaction(STORE_AUTOSAVE, 'readonly');
+      const req = tx.objectStore(STORE_AUTOSAVE).get(CURRENT_KEY);
+      req.onsuccess = () => resolve((req.result as StoredAutosaveRecord) || null);
       req.onerror = () => reject(req.error);
     });
-    db.close();
-    if (!res || !res.project || !Array.isArray(res.project.cues)) {
+
+    if (!record || !record.project || !Array.isArray(record.project.cues)) {
+      db.close();
       return null;
     }
-    return res;
+
+    const readMediaSlot = (slot: OfflineMediaSlot) =>
+      new Promise<{ blob: Blob; name: string | null } | null>((resolve) => {
+        try {
+          const tx = db.transaction(STORE_MEDIA, 'readonly');
+          const req = tx.objectStore(STORE_MEDIA).get(slot);
+          req.onsuccess = () => {
+            const val = req.result as { blob?: Blob; name?: string | null } | undefined;
+            if (val && val.blob instanceof Blob) {
+              resolve({ blob: val.blob, name: val.name ?? null });
+            } else {
+              resolve(null);
+            }
+          };
+          req.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+
+    const [voiceEntry, bgVideoEntry, bgAudioEntry] = await Promise.all([
+      readMediaSlot('voice_audio'),
+      readMediaSlot('bg_video'),
+      readMediaSlot('bg_audio'),
+    ]);
+    db.close();
+
+    // Seamless fallback to legacy v1 inline audioBlob
+    const resolvedAudioBlob = voiceEntry?.blob ?? record.audioBlob ?? null;
+    const resolvedAudioName = voiceEntry?.name ?? record.audioName ?? null;
+
+    return {
+      project: record.project,
+      audioBlob: resolvedAudioBlob,
+      audioName: resolvedAudioName,
+      bgVideoBlob: bgVideoEntry?.blob ?? null,
+      bgVideoName: bgVideoEntry?.name ?? record.bgVideoName ?? null,
+      bgAudioBlob: record.hasCustomBgAudio ? bgAudioEntry?.blob ?? null : null,
+      bgAudioName: record.hasCustomBgAudio
+        ? bgAudioEntry?.name ?? record.bgAudioName ?? null
+        : null,
+      hasCustomBgAudio: Boolean(record.hasCustomBgAudio && bgAudioEntry?.blob),
+      savedAt: record.savedAt,
+    };
   } catch {
     return null;
   }
@@ -84,8 +205,9 @@ export async function clearAutosaveSnapshot(): Promise<void> {
   try {
     const db = await openStudioDb();
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(CURRENT_KEY);
+      const tx = db.transaction([STORE_AUTOSAVE, STORE_MEDIA], 'readwrite');
+      tx.objectStore(STORE_AUTOSAVE).delete(CURRENT_KEY);
+      tx.objectStore(STORE_MEDIA).clear();
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });

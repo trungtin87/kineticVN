@@ -2,38 +2,94 @@ import type { FFmpeg } from '@ffmpeg/ffmpeg';
 import { lamSachTenTep } from '../utils/tenFileXuat';
 import { renderKineticScene } from './kineticRenderer';
 import { sampleAudioEnergy } from '../utils/audioEnvelope';
+import {
+  FFMPEG_CORE_CDN_BASES,
+  readCachedFFmpegFile,
+  writeCachedFFmpegFile,
+} from '../utils/offlineManager';
 import { ExportFormat, StudioProject } from '../types/studio';
 
 let cachedFFmpeg: FFmpeg | null = null;
 let ffmpegLoadingPromise: Promise<FFmpeg> | null = null;
+
+async function responseToBlobUrl(res: Response, mimeType: string): Promise<string> {
+  const bytes = await res.arrayBuffer();
+  return URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+}
 
 async function loadBrowserFFmpeg(onStatus: (msg: string) => void): Promise<FFmpeg> {
   if (cachedFFmpeg && cachedFFmpeg.loaded) return cachedFFmpeg;
   if (ffmpegLoadingPromise) return ffmpegLoadingPromise;
 
   ffmpegLoadingPromise = (async () => {
-    onStatus('Đang tải bộ mã hóa FFmpeg WebAssembly (~30 MB lần đầu)...');
-    const [{ FFmpeg }, { toBlobURL }] = await Promise.all([
-      import('@ffmpeg/ffmpeg'),
-      import('@ffmpeg/util'),
+    const { FFmpeg } = await import('@ffmpeg/ffmpeg');
+
+    // 1. Try offline Cache API first so exporting works instantly without internet
+    const [cachedJs, cachedWasm] = await Promise.all([
+      readCachedFFmpegFile('ffmpeg-core.js'),
+      readCachedFFmpegFile('ffmpeg-core.wasm'),
     ]);
 
-    const ffmpeg = new FFmpeg();
-    const cdnBases = [
-      'https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm',
-      'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm',
-    ];
-
-    let lastErr: unknown = null;
-    for (const baseURL of cdnBases) {
+    if (cachedJs && cachedWasm) {
+      onStatus('Đang mở bộ mã hóa FFmpeg đã lưu ngoại tuyến...');
+      const ffmpeg = new FFmpeg();
+      let coreURL = '';
+      let wasmURL = '';
       try {
-        await ffmpeg.load({
-          coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
-          wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
-        });
+        [coreURL, wasmURL] = await Promise.all([
+          responseToBlobUrl(cachedJs, 'text/javascript'),
+          responseToBlobUrl(cachedWasm, 'application/wasm'),
+        ]);
+        await ffmpeg.load({ coreURL, wasmURL });
+        cachedFFmpeg = ffmpeg;
+        return ffmpeg;
+      } catch {
+        if (coreURL) URL.revokeObjectURL(coreURL);
+        if (wasmURL) URL.revokeObjectURL(wasmURL);
+        // Fall through to network download if online
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new Error(
+        'Bạn đang ngoại tuyến và chưa tải bộ xuất dự phòng FFmpeg (~30 MB). Hãy dùng định dạng MP4 (WebCodecs nếu máy hỗ trợ) hoặc kết nối mạng 1 lần để bấm "Tải bộ xuất dự phòng" trong mục Chế độ ngoại tuyến.'
+      );
+    }
+
+    onStatus('Đang tải bộ mã hóa FFmpeg WebAssembly (~30 MB lần đầu)...');
+    let lastErr: unknown = null;
+    for (const baseURL of FFMPEG_CORE_CDN_BASES) {
+      let coreURL = '';
+      let wasmURL = '';
+      try {
+        const jsUrl = `${baseURL}/ffmpeg-core.js`;
+        const wasmUrl = `${baseURL}/ffmpeg-core.wasm`;
+        const [jsRes, wasmRes] = await Promise.all([
+          fetch(jsUrl, { mode: 'cors' }),
+          fetch(wasmUrl, { mode: 'cors' }),
+        ]);
+        if (!jsRes.ok || !wasmRes.ok) {
+          throw new Error(`HTTP ${jsRes.status}/${wasmRes.status}`);
+        }
+
+        // Persist into Cache API for future offline use on phone
+        await Promise.all([
+          writeCachedFFmpegFile(jsUrl, jsRes),
+          writeCachedFFmpegFile(wasmUrl, wasmRes),
+        ]);
+
+        [coreURL, wasmURL] = await Promise.all([
+          responseToBlobUrl(jsRes, 'text/javascript'),
+          responseToBlobUrl(wasmRes, 'application/wasm'),
+        ]);
+
+        const ffmpeg = new FFmpeg();
+        await ffmpeg.load({ coreURL, wasmURL });
         cachedFFmpeg = ffmpeg;
         return ffmpeg;
       } catch (err) {
+        if (coreURL) URL.revokeObjectURL(coreURL);
+        if (wasmURL) URL.revokeObjectURL(wasmURL);
         lastErr = err;
       }
     }

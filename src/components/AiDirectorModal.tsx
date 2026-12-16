@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Sparkles,
   Wand2,
+  WifiOff,
   X,
 } from 'lucide-react';
 import {
@@ -78,8 +79,22 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<AiDirectorResult | null>(null);
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
 
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -134,10 +149,17 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
 
   if (!isOpen) return null;
 
-  const canRun = (cues.length > 0 || (includeAudio && Boolean(audioBlob))) && !isAnalyzing;
+  const canRun =
+    isOnline && (cues.length > 0 || (includeAudio && Boolean(audioBlob))) && !isAnalyzing;
 
   const handleAnalyze = async () => {
     if (!canRun) return;
+    if (!isOnline) {
+      setErrorMsg(
+        'AI Đạo Diễn cần kết nối Internet để phân tích SRT và Audio. Bạn vẫn có thể chỉnh sửa và xuất MP4 khi ngoại tuyến.'
+      );
+      return;
+    }
     if (import.meta.env.VITE_STATIC_HOST === 'true') {
       setErrorMsg(
         'Tính năng AI Đạo Diễn cần chạy cùng máy chủ Node.js (/api/ai/direct). Phiên bản static host không hỗ trợ gọi API máy chủ.'
@@ -274,6 +296,17 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          {!isOnline && (
+            <div className="px-3.5 py-2.5 bg-amber-500/12 border border-amber-400/25 rounded-lg flex items-start gap-2.5 text-xs text-amber-100">
+              <WifiOff className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <div className="leading-relaxed">
+                <strong className="text-amber-200">Đang không có mạng.</strong> Tính năng AI Đạo
+                Diễn cần kết nối Internet để gửi phụ đề và âm thanh tới máy chủ. Các tính năng chỉnh
+                sửa, xem trước và xuất video MP4 vẫn dùng bình thường offline.
+              </div>
+            </div>
+          )}
+
           {/* Media Source Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="bg-[#0E1016] border border-white/8 rounded-lg p-3 flex items-center justify-between gap-2">

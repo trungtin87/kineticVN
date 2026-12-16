@@ -7,6 +7,7 @@ import { ExportModal } from './components/ExportModal';
 import { ImportSrtModal } from './components/ImportSrtModal';
 import { InspectorPanel } from './components/InspectorPanel';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { OfflineModeModal } from './components/OfflineModeModal';
 import { PreviewStage } from './components/PreviewStage';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { StyleTemplatesModal } from './components/StyleTemplatesModal';
@@ -46,12 +47,14 @@ import {
 import { createDefaultProject, generateDemoAudioWavBlob } from './utils/demoProject';
 import { ensureGoogleFontLoaded, onFontLoaded, preloadProjectFonts } from './utils/googleFonts';
 import { useProjectHistory } from './hooks/useProjectHistory';
+import { requestPersistentStorage } from './utils/offlineManager';
 import {
   clearAutosaveSnapshot,
   exportProjectJsonBlob,
   loadAutosaveSnapshot,
   parseProjectJsonText,
-  saveAutosaveSnapshot,
+  saveAutosaveProjectMeta,
+  saveOfflineMediaBlob,
 } from './utils/projectStorage';
 import {
   exportSrt,
@@ -148,6 +151,7 @@ export default function App() {
 
   const [bgAudioFile, setBgAudioFile] = useState<File | null>(null);
   const [bgAudioName, setBgAudioName] = useState<string | null>(null);
+  const [hasCustomBgAudio, setHasCustomBgAudio] = useState(false);
   const [isPreviewingSoundscape, setIsPreviewingSoundscape] = useState(false);
   const [sharedEmphasisPreset, setSharedEmphasisPreset] = useState<WordStyleOverride | null>(() =>
     loadLastEmphasisPreset()
@@ -158,6 +162,7 @@ export default function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [aiDirectorOpen, setAiDirectorOpen] = useState(false);
+  const [offlineModalOpen, setOfflineModalOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showSafeGuides, setShowSafeGuides] = useState(true);
   const [justSyncedAudio, setJustSyncedAudio] = useState(false);
@@ -176,6 +181,16 @@ export default function App() {
   const syncBadgeTimerRef = useRef<number | null>(null);
   const voicePlaybackRateRef = useRef(1);
   const lastUiTimePushRef = useRef(0);
+  const hasRequestedPersistRef = useRef(false);
+  const lastPersistedVoiceRef = useRef<Blob | null | undefined>(undefined);
+  const lastPersistedBgVideoRef = useRef<File | null | undefined>(undefined);
+  const lastPersistedBgAudioRef = useRef<File | null | undefined>(undefined);
+
+  const ensurePersistOnce = useCallback(() => {
+    if (hasRequestedPersistRef.current) return;
+    hasRequestedPersistRef.current = true;
+    requestPersistentStorage().catch(() => {});
+  }, []);
 
   const [rongTrai, datRongTrai, datLaiRongTrai] = useKichThuocPanel(
     'kinetic.rongTrai.v1',
@@ -248,6 +263,37 @@ export default function App() {
     }
   }, []);
 
+  const attachBgVideoFile = useCallback((file: File, displayName?: string) => {
+    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+    const url = URL.createObjectURL(file);
+    videoUrlRef.current = url;
+
+    const makeVideoEl = () => {
+      const v = document.createElement('video');
+      v.src = url;
+      v.muted = true;
+      v.loop = false;
+      v.playsInline = true;
+      v.preload = 'auto';
+      v.crossOrigin = 'anonymous';
+      v.load();
+      return v;
+    };
+
+    const vid1 = makeVideoEl();
+    const vid2 = makeVideoEl();
+    vid1.addEventListener('loadedmetadata', () => {
+      if (Number.isFinite(vid1.duration) && vid1.duration > 0) {
+        setBgVideoDurationSec(vid1.duration);
+      }
+    });
+
+    setBgVideoFile(file);
+    setBgVideoName(displayName || file.name);
+    setBgVideoEl(vid1);
+    setBgVideoEl2(vid2);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -262,10 +308,45 @@ export default function App() {
           preloadWatermarkImage(snap.project.watermark.imageDataUrl);
         }
         if (snap.audioBlob) {
+          lastPersistedVoiceRef.current = snap.audioBlob;
           await loadAudioBlob(snap.audioBlob, snap.audioName ?? null);
         } else {
+          lastPersistedVoiceRef.current = null;
           await loadAudioBlob(generateDemoAudioWavBlob(15.6), null);
         }
+
+        if (!cancelled && snap.bgVideoBlob) {
+          const restoredName = snap.bgVideoName || 'background-video.mp4';
+          const restoredVideoFile = new File([snap.bgVideoBlob], restoredName, {
+            type: snap.bgVideoBlob.type || 'video/mp4',
+          });
+          lastPersistedBgVideoRef.current = restoredVideoFile;
+          attachBgVideoFile(restoredVideoFile, restoredName);
+        } else if (!cancelled) {
+          lastPersistedBgVideoRef.current = null;
+        }
+
+        if (!cancelled && snap.hasCustomBgAudio && snap.bgAudioBlob) {
+          const restoredAudioName = snap.bgAudioName || 'background-audio.mp3';
+          const restoredBgAudioFile = new File([snap.bgAudioBlob], restoredAudioName, {
+            type: snap.bgAudioBlob.type || 'audio/mpeg',
+          });
+          lastPersistedBgAudioRef.current = restoredBgAudioFile;
+          userUploadedBgAudioRef.current = true;
+          setHasCustomBgAudio(true);
+          if (bgAudioUrlRef.current) URL.revokeObjectURL(bgAudioUrlRef.current);
+          const bgUrl = URL.createObjectURL(restoredBgAudioFile);
+          bgAudioUrlRef.current = bgUrl;
+          if (bgAudioElRef.current) {
+            bgAudioElRef.current.src = bgUrl;
+            bgAudioElRef.current.load();
+          }
+          setBgAudioFile(restoredBgAudioFile);
+          setBgAudioName(restoredAudioName);
+        } else if (!cancelled) {
+          lastPersistedBgAudioRef.current = null;
+        }
+
         if (!cancelled) {
           setAutosaveStatus('saved');
         }
@@ -295,23 +376,52 @@ export default function App() {
       if (bgAudioUrlRef.current) URL.revokeObjectURL(bgAudioUrlRef.current);
       if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
     };
-  }, [loadAudioBlob, resetHistory]);
+  }, [attachBgVideoFile, loadAudioBlob, resetHistory]);
 
-  // Debounced IndexedDB Autosave
+  // Fast metadata-only autosave (keeps binary media in separate IndexedDB store)
   useEffect(() => {
     if (!autosaveReadyRef.current) return;
     setAutosaveStatus('saving');
     const timer = window.setTimeout(async () => {
-      await saveAutosaveSnapshot({
+      await saveAutosaveProjectMeta({
         project,
-        audioBlob,
         audioName,
+        bgVideoName,
+        bgAudioName: hasCustomBgAudio ? bgAudioName : null,
+        hasCustomBgAudio,
         savedAt: Date.now(),
       });
       setAutosaveStatus('saved');
-    }, 600);
+    }, 500);
     return () => window.clearTimeout(timer);
-  }, [project, audioBlob, audioName]);
+  }, [project, audioName, bgVideoName, bgAudioName, hasCustomBgAudio]);
+
+  // Persist user-uploaded voice audio separately only when changed
+  useEffect(() => {
+    if (!autosaveReadyRef.current) return;
+    const nextBlob = audioName && audioBlob ? audioBlob : null;
+    if (lastPersistedVoiceRef.current === nextBlob) return;
+    lastPersistedVoiceRef.current = nextBlob;
+    saveOfflineMediaBlob('voice_audio', nextBlob, nextBlob ? audioName : null);
+  }, [audioBlob, audioName]);
+
+  // Persist background video separately only when changed
+  useEffect(() => {
+    if (!autosaveReadyRef.current) return;
+    const nextFile = bgVideoFile ?? null;
+    if (lastPersistedBgVideoRef.current === nextFile) return;
+    lastPersistedBgVideoRef.current = nextFile;
+    saveOfflineMediaBlob('bg_video', nextFile, nextFile ? bgVideoName || nextFile.name : null);
+  }, [bgVideoFile, bgVideoName]);
+
+  // Persist custom background audio separately (skip synthesized soundscape WAVs)
+  useEffect(() => {
+    if (!autosaveReadyRef.current) return;
+    const nextFile = hasCustomBgAudio && bgAudioFile ? bgAudioFile : null;
+    if (lastPersistedBgAudioRef.current === nextFile) return;
+    lastPersistedBgAudioRef.current = nextFile;
+    saveOfflineMediaBlob('bg_audio', nextFile, nextFile ? bgAudioName || nextFile.name : null);
+  }, [hasCustomBgAudio, bgAudioFile, bgAudioName]);
 
   useEffect(() => {
     const fontsToLoad: (string | null | undefined)[] = [project.typography.fontFamily];
@@ -653,6 +763,7 @@ export default function App() {
       if (!wavFile) return;
 
       userUploadedBgAudioRef.current = false;
+      setHasCustomBgAudio(false);
       if (bgAudioUrlRef.current) URL.revokeObjectURL(bgAudioUrlRef.current);
       const url = URL.createObjectURL(wavFile);
       bgAudioUrlRef.current = url;
@@ -842,38 +953,13 @@ export default function App() {
 
   const handleUploadAudioFile = (file: File) => {
     setIsPlaying(false);
+    ensurePersistOnce();
     loadAudioBlob(file, file.name);
   };
 
   const handleUploadBgVideo = (file: File) => {
-    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
-    const url = URL.createObjectURL(file);
-    videoUrlRef.current = url;
-
-    const makeVideoEl = () => {
-      const v = document.createElement('video');
-      v.src = url;
-      v.muted = true;
-      v.loop = false;
-      v.playsInline = true;
-      v.preload = 'auto';
-      v.crossOrigin = 'anonymous';
-      v.load();
-      return v;
-    };
-
-    const vid1 = makeVideoEl();
-    const vid2 = makeVideoEl();
-    vid1.addEventListener('loadedmetadata', () => {
-      if (Number.isFinite(vid1.duration) && vid1.duration > 0) {
-        setBgVideoDurationSec(vid1.duration);
-      }
-    });
-
-    setBgVideoFile(file);
-    setBgVideoName(file.name);
-    setBgVideoEl(vid1);
-    setBgVideoEl2(vid2);
+    ensurePersistOnce();
+    attachBgVideoFile(file, file.name);
     setProject((p) => ({
       ...p,
       background: { ...p.background, mode: 'video', videoLoop: true },
@@ -898,6 +984,8 @@ export default function App() {
 
   const handleUploadBgAudio = (file: File) => {
     userUploadedBgAudioRef.current = true;
+    setHasCustomBgAudio(true);
+    ensurePersistOnce();
     if (bgAudioUrlRef.current) URL.revokeObjectURL(bgAudioUrlRef.current);
     const url = URL.createObjectURL(file);
     bgAudioUrlRef.current = url;
@@ -917,6 +1005,7 @@ export default function App() {
 
   const handleClearBgAudio = () => {
     userUploadedBgAudioRef.current = false;
+    setHasCustomBgAudio(false);
     setIsPreviewingSoundscape(false);
     if (bgAudioElRef.current) {
       bgAudioElRef.current.pause();
@@ -1563,6 +1652,8 @@ export default function App() {
   const handleResetDemo = () => {
     setIsPlaying(false);
     clearAutosaveSnapshot();
+    handleClearBgVideo();
+    handleClearBgAudio();
     const demo = createDefaultProject();
     resetHistory(demo);
     setSelectedCueId(demo.cues[0]?.id ?? null);
@@ -1685,6 +1776,9 @@ export default function App() {
         if (shortcutsOpen) {
           e.preventDefault();
           setShortcutsOpen(false);
+        } else if (offlineModalOpen) {
+          e.preventDefault();
+          setOfflineModalOpen(false);
         } else if (aiDirectorOpen) {
           e.preventDefault();
           setAiDirectorOpen(false);
@@ -1729,13 +1823,21 @@ export default function App() {
 
       if (e.key === '?' || e.key === 'F1') {
         e.preventDefault();
-        if (!importOpen && !exportOpen && !templatesOpen && !aiDirectorOpen) {
+        if (!importOpen && !exportOpen && !templatesOpen && !aiDirectorOpen && !offlineModalOpen) {
           setShortcutsOpen((prev) => !prev);
         }
         return;
       }
 
-      if (importOpen || exportOpen || shortcutsOpen || templatesOpen || aiDirectorOpen) return;
+      if (
+        importOpen ||
+        exportOpen ||
+        shortcutsOpen ||
+        templatesOpen ||
+        aiDirectorOpen ||
+        offlineModalOpen
+      )
+        return;
 
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
         const key = e.key.toLowerCase();
@@ -1879,6 +1981,7 @@ export default function App() {
         }}
         onResetDemo={handleResetDemo}
         onOpenShortcuts={() => setShortcutsOpen(true)}
+        onOpenOfflineMode={() => setOfflineModalOpen(true)}
         onOpenExport={() => {
           setIsPlaying(false);
           setExportOpen(true);
@@ -2256,7 +2359,7 @@ export default function App() {
         </button>
       </nav>
 
-      <OfflineIndicator />
+      <OfflineIndicator onOpenOfflineMode={() => setOfflineModalOpen(true)} />
 
       {importOpen && (
         <ImportSrtModal
@@ -2309,6 +2412,11 @@ export default function App() {
         onUploadAudio={handleUploadAudioFile}
         onUploadSrtFile={handleUploadSrtFile}
         onApplyResult={handleApplyAiDirection}
+      />
+
+      <OfflineModeModal
+        isOpen={offlineModalOpen}
+        onClose={() => setOfflineModalOpen(false)}
       />
 
       <ShortcutsModal isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

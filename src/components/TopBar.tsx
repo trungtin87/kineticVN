@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Check,
+  CloudDownload,
   Download,
   FileCode2,
   FolderOpen,
@@ -12,6 +13,7 @@ import {
   Save,
   Sparkles,
   Undo2,
+  WifiOff,
 } from 'lucide-react';
 import { AspectRatioId, ASPECT_RATIOS } from '../types/studio';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -38,6 +40,7 @@ interface TopBarProps {
   onResetDemo: () => void;
   onOpenExport: () => void;
   onOpenShortcuts?: () => void;
+  onOpenOfflineMode?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -60,7 +63,23 @@ export const TopBar: React.FC<TopBarProps> = ({
   onResetDemo,
   onOpenExport,
   onOpenShortcuts,
+  onOpenOfflineMode,
 }) => {
+  const [isOnline, setIsOnline] = React.useState(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+
+  React.useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
   return (
     <header className="h-[calc(3rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] lg:h-14 lg:pt-0 px-3 lg:px-5 bg-[#111318] border-b border-white/8 flex items-center justify-between gap-2 lg:gap-6 shrink-0">
       {/* Zone 1: Single-line Brand Logo, Wordmark & Project Name + Autosave */}
@@ -239,6 +258,30 @@ export const TopBar: React.FC<TopBarProps> = ({
             </option>
           ))}
         </select>
+
+        {onOpenOfflineMode && (
+          <button
+            type="button"
+            onClick={onOpenOfflineMode}
+            title={
+              isOnline
+                ? 'Chế độ ngoại tuyến — Tải sẵn font & bộ xuất dự phòng'
+                : 'Đang ngoại tuyến — Xem trạng thái lưu trên máy'
+            }
+            aria-label="Chế độ ngoại tuyến"
+            className={`p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md border transition-colors cursor-pointer shrink-0 ${
+              isOnline
+                ? 'border-transparent text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5'
+                : 'border-amber-400/40 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
+            }`}
+          >
+            {isOnline ? (
+              <CloudDownload className="w-4 h-4" />
+            ) : (
+              <WifiOff className="w-4 h-4" />
+            )}
+          </button>
+        )}
 
         <PWAInstallButton />
 
