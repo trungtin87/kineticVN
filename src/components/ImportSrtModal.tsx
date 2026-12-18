@@ -11,6 +11,7 @@ import {
   CornerDownLeft,
   Download,
   FileText,
+  Film,
   FolderOpen,
   Highlighter,
   Music,
@@ -31,9 +32,19 @@ import {
   splitScriptAtCursor,
   stepScriptCursorByWord,
   toggleBracketAtCursor,
+  tokenizeCueText,
 } from '../utils/srtParser';
+import {
+  DEFAULT_STORYBOARD_OPTIONS,
+  extractSubtitlesFromStoryboardJson,
+  isStoryboardJsonObject,
+  RawStoryboardProject,
+  StoryboardExtractionResult,
+  StoryboardExtractMode,
+  StoryboardExtractOptions,
+} from '../utils/storyboardParser';
 
-type EditorMode = 'script' | 'srt';
+type EditorMode = 'script' | 'srt' | 'storyboard';
 type ChipActionMode = 'bracket' | 'split';
 
 interface ImportSrtModalProps {
@@ -48,6 +59,10 @@ interface ImportSrtModalProps {
   onImportCues: (cues: SubtitleCue[]) => void;
   onImportSrtText: (srtText: string) => void;
   onImportWordJson?: (jsonText: string) => void;
+  onImportStoryboard?: (
+    result: StoryboardExtractionResult,
+    syncProjectMeta: boolean
+  ) => void;
   onUploadAudio: (file: File) => void;
 }
 
@@ -63,6 +78,7 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
   onImportCues,
   onImportSrtText,
   onImportWordJson,
+  onImportStoryboard,
   onUploadAudio,
 }) => {
   const [mode, setMode] = useState<EditorMode>('script');
@@ -76,6 +92,16 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
   const [cursorBump, setCursorBump] = useState(0);
   const [showMobileFiles, setShowMobileFiles] = useState(false);
   const [jsonError, setJsonError] = useState<string | null>(null);
+
+  const [storyboardObj, setStoryboardObj] = useState<RawStoryboardProject | null>(null);
+  const [storyboardOptions, setStoryboardOptions] = useState<StoryboardExtractOptions>(
+    () => ({
+      ...DEFAULT_STORYBOARD_OPTIONS,
+      emphasisTemplate,
+    })
+  );
+  const [syncStoryboardMeta, setSyncStoryboardMeta] = useState(true);
+  const [loadingSampleSb, setLoadingSampleSb] = useState(false);
 
   const scriptTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const srtTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -158,6 +184,18 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
       ),
     [scriptText, audioDurationSec, audioEnvelope, emphasisTemplate, voicePlaybackRate]
   );
+
+  const storyboardResult = useMemo(() => {
+    if (!storyboardObj) return null;
+    try {
+      return extractSubtitlesFromStoryboardJson(storyboardObj, {
+        ...storyboardOptions,
+        emphasisTemplate,
+      });
+    } catch {
+      return null;
+    }
+  }, [storyboardObj, storyboardOptions, emphasisTemplate]);
 
   // Map current lineIndex to calibratedCue index (skipping any blank lines above cursor)
   const activeCalibratedCueIdx = useMemo(() => {
@@ -270,13 +308,19 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
   const handleSwitchMode = (nextMode: EditorMode) => {
     if (nextMode === mode) return;
     if (nextMode === 'srt') {
-      if (calibratedCues.length > 0) {
+      if (mode === 'storyboard' && storyboardResult && storyboardResult.cues.length > 0) {
+        setSrtText(exportSrt(storyboardResult.cues, true));
+      } else if (calibratedCues.length > 0) {
         setSrtText(exportSrt(calibratedCues, true));
       }
-    } else {
-      const parsed = parseSrt(srtText, emphasisTemplate);
-      if (parsed.length > 0) {
-        setScriptText(cuesToScriptText(parsed));
+    } else if (nextMode === 'script') {
+      if (mode === 'storyboard' && storyboardResult && storyboardResult.cues.length > 0) {
+        setScriptText(cuesToScriptText(storyboardResult.cues));
+      } else if (mode === 'srt') {
+        const parsed = parseSrt(srtText, emphasisTemplate);
+        if (parsed.length > 0) {
+          setScriptText(cuesToScriptText(parsed));
+        }
       }
     }
     pendingSelectionRef.current = { start: 0, end: 0, focus: false };
@@ -285,9 +329,48 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
     setMode(nextMode);
   };
 
+  const handleTryLoadStoryboardText = (rawText: string): boolean => {
+    const parsed = JSON.parse(rawText);
+    if (isStoryboardJsonObject(parsed)) {
+      setStoryboardObj(parsed);
+      setMode('storyboard');
+      setJsonError(null);
+      setShowMobileFiles(false);
+      return true;
+    }
+    return false;
+  };
+
+  const handleLoadSampleStoryboard = async () => {
+    if (loadingSampleSb) return;
+    setLoadingSampleSb(true);
+    setJsonError(null);
+    try {
+      const url = `${import.meta.env.BASE_URL}assets/aistudio/sintel-du-an-phim-mo-durian_55788c11.json`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const obj = await res.json();
+      if (!isStoryboardJsonObject(obj)) {
+        throw new Error('Dữ liệu mẫu phân cảnh không hợp lệ.');
+      }
+      setStoryboardObj(obj);
+      setMode('storyboard');
+    } catch (err) {
+      setJsonError(
+        err instanceof Error
+          ? `Không thể mở mẫu phân cảnh Sintel: ${err.message}`
+          : 'Không thể mở mẫu phân cảnh Sintel.'
+      );
+    } finally {
+      setLoadingSampleSb(false);
+    }
+  };
+
   const handleDownloadSrt = () => {
     const cuesToSave =
-      mode === 'script'
+      mode === 'storyboard'
+        ? storyboardResult?.cues || []
+        : mode === 'script'
         ? calibratedCues
         : parseSrt(srtText, emphasisTemplate);
     const content =
@@ -296,7 +379,10 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'hoattu_subtitles.srt';
+    a.download =
+      mode === 'storyboard' && storyboardResult
+        ? `${storyboardResult.summary.title.toLowerCase().replace(/[^a-z0-9]+/gi, '_')}.srt`
+        : 'hoattu_subtitles.srt';
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -376,7 +462,21 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
             >
               <Code2 className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
               <span className="sm:hidden">Mã .SRT</span>
-              <span className="hidden sm:inline">Mã nguồn .SRT đầy đủ</span>
+              <span className="hidden sm:inline">Mã nguồn .SRT</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSwitchMode('storyboard')}
+              className={`px-2.5 sm:px-3 py-2 text-xs font-semibold border-b-2 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                mode === 'storyboard'
+                  ? 'border-[#34D399] text-white'
+                  : 'border-transparent text-[#8E95A5] hover:text-white'
+              }`}
+            >
+              <Film className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+              <span className="sm:hidden">Phân cảnh</span>
+              <span className="hidden sm:inline">Phân cảnh (JSON)</span>
             </button>
           </div>
 
@@ -404,13 +504,33 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
               <span>Chọn file .SRT / .TXT</span>
               <input
                 type="file"
-                accept=".srt,.txt"
+                accept=".srt,.txt,.json"
                 className="hidden"
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (f) {
                     const raw = await f.text();
                     setJsonError(null);
+                    if (f.name.toLowerCase().endsWith('.json')) {
+                      try {
+                        if (handleTryLoadStoryboardText(raw)) {
+                          e.target.value = '';
+                          return;
+                        }
+                        if (onImportWordJson) {
+                          onImportWordJson(raw);
+                          onClose();
+                          e.target.value = '';
+                          return;
+                        }
+                      } catch (err) {
+                        setJsonError(
+                          err instanceof Error ? err.message : 'Không thể đọc tệp JSON.'
+                        );
+                        e.target.value = '';
+                        return;
+                      }
+                    }
                     if (raw.includes('-->')) {
                       setSrtText(raw);
                       const parsed = parseSrt(raw, emphasisTemplate);
@@ -431,7 +551,7 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
             {onImportWordJson && (
               <label className="flex items-center justify-center gap-2 py-2 px-3 bg-[#1A1E28] hover:bg-[#222735] border border-white/10 rounded-md cursor-pointer text-xs font-medium text-[#E2E5EC]">
                 <Braces className="w-4 h-4 text-[#34D399] shrink-0" />
-                <span>JSON Word-Timing</span>
+                <span>JSON Phân cảnh / Word</span>
                 <input
                   type="file"
                   accept=".json,application/json"
@@ -442,11 +562,17 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
                       try {
                         setJsonError(null);
                         const raw = await f.text();
+                        if (handleTryLoadStoryboardText(raw)) {
+                          e.target.value = '';
+                          return;
+                        }
                         onImportWordJson(raw);
                         onClose();
                       } catch (err) {
                         setJsonError(
-                          err instanceof Error ? err.message : 'Không thể đọc JSON word timestamps'
+                          err instanceof Error
+                            ? err.message
+                            : 'Không thể đọc JSON Phân cảnh hoặc Word-Timing'
                         );
                       }
                     }
@@ -484,99 +610,396 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
           )}
 
           {/* Cursor-aware Quick Emphasis, Word-Step & Split Action Bar */}
-          <div className="p-1.5 sm:p-2.5 bg-[#0E1015] border border-white/10 rounded-md flex flex-wrap items-center justify-between gap-1.5 shrink-0">
-            <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-wrap">
-              {/* Word-by-word cursor control buttons (crucial on phone & great on PC) */}
-              <div className="flex items-center bg-[#171A21] border border-white/10 rounded overflow-hidden shrink-0">
+          {mode !== 'storyboard' && (
+            <div className="p-1.5 sm:p-2.5 bg-[#0E1015] border border-white/10 rounded-md flex flex-wrap items-center justify-between gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-wrap">
+                {/* Word-by-word cursor control buttons (crucial on phone & great on PC) */}
+                <div className="flex items-center bg-[#171A21] border border-white/10 rounded overflow-hidden shrink-0">
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleStepWord(-1)}
+                    title="Lùi con trỏ sang từ trước"
+                    className="px-1.5 sm:px-2 py-1.5 text-[11px] font-medium text-[#D5D9E2] hover:bg-[#222733] hover:text-white flex items-center gap-0.5 cursor-pointer border-r border-white/8"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5 text-[#38BDF8]" />
+                    <span className="hidden xs:inline">Từ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleStepWord(1)}
+                    title="Tiến con trỏ sang từ tiếp theo"
+                    className="px-1.5 sm:px-2 py-1.5 text-[11px] font-medium text-[#D5D9E2] hover:bg-[#222733] hover:text-white flex items-center gap-0.5 cursor-pointer"
+                  >
+                    <span className="hidden xs:inline">Từ</span>
+                    <ChevronRight className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleStepWord(-1)}
-                  title="Lùi con trỏ sang từ trước"
-                  className="px-1.5 sm:px-2 py-1.5 text-[11px] font-medium text-[#D5D9E2] hover:bg-[#222733] hover:text-white flex items-center gap-0.5 cursor-pointer border-r border-white/8"
+                  onClick={() => applyToggleBracket()}
+                  className={`px-2 sm:px-2.5 py-1.5 rounded text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                    activeWordToken?.emphasized
+                      ? 'bg-[#262B38] hover:bg-[#313849] text-[#FF8C66] border border-[#FF5A1F]/45'
+                      : 'bg-[#FF5A1F] hover:bg-[#FF703B] text-white'
+                  }`}
                 >
-                  <ChevronLeft className="w-3.5 h-3.5 text-[#38BDF8]" />
-                  <span className="hidden xs:inline">Từ</span>
+                  <Highlighter className="w-3.5 h-3.5 shrink-0" />
+                  <span className="max-w-[125px] sm:max-w-[180px] truncate">{bracketButtonLabel}</span>
                 </button>
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleStepWord(1)}
-                  title="Tiến con trỏ sang từ tiếp theo"
-                  className="px-1.5 sm:px-2 py-1.5 text-[11px] font-medium text-[#D5D9E2] hover:bg-[#222733] hover:text-white flex items-center gap-0.5 cursor-pointer"
-                >
-                  <span className="hidden xs:inline">Từ</span>
-                  <ChevronRight className="w-3.5 h-3.5 text-[#38BDF8]" />
-                </button>
+
+                {mode === 'script' && (
+                  <>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleInsertSplitNewline()}
+                      title="Xuống dòng tách thành câu mới tại con trỏ (Shift+Enter)"
+                      className="px-2 sm:px-2.5 py-1.5 rounded text-xs font-medium bg-[#171A21] hover:bg-[#222733] border border-[#34D399]/35 text-[#E2E5EC] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <CornerDownLeft className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+                      <span className="max-w-[130px] sm:max-w-none truncate">{splitButtonLabel}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        const next = scriptToWordPerLine(scriptText);
+                        if (!next) return;
+                        pendingSelectionRef.current = { start: 0, end: 0, focus: true };
+                        setScriptText(next);
+                        updateSelectionSafe(0, 0, next.length);
+                      }}
+                      title="Tách mỗi từ thành 1 câu riêng biệt (giữ nguyên toàn bộ [nhấn mạnh])"
+                      className="px-2 sm:px-2.5 py-1.5 rounded text-xs font-medium bg-[#171A21] hover:bg-[#222733] border border-[#A78BFA]/40 text-[#DDD6FE] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Scissors className="w-3.5 h-3.5 text-[#A78BFA] shrink-0" />
+                      <span>Mỗi từ 1 câu</span>
+                    </button>
+                  </>
+                )}
               </div>
 
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applyToggleBracket()}
-                className={`px-2 sm:px-2.5 py-1.5 rounded text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                  activeWordToken?.emphasized
-                    ? 'bg-[#262B38] hover:bg-[#313849] text-[#FF8C66] border border-[#FF5A1F]/45'
-                    : 'bg-[#FF5A1F] hover:bg-[#FF703B] text-white'
-                }`}
-              >
-                <Highlighter className="w-3.5 h-3.5 shrink-0" />
-                <span className="max-w-[125px] sm:max-w-[180px] truncate">{bracketButtonLabel}</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0 ml-auto">
+                {mode === 'script' && (
+                  <span className="sm:hidden text-[10.5px] font-mono-tabular text-[#34D399] whitespace-nowrap">
+                    {calibratedCues.length} câu · {formatTimecodeShort(audioDurationSec)}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={handleDownloadSrt}
+                  title="Xuất tải .SRT"
+                  className="p-1.5 sm:p-0 text-xs text-[#38BDF8] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Xuất tải .SRT</span>
+                </button>
+              </div>
+            </div>
+          )}
 
-              {mode === 'script' && (
+          {/* Editor Area */}
+          {mode === 'storyboard' ? (
+            <div className="flex flex-col gap-3 flex-1 min-h-0">
+              {!storyboardResult ? (
+                <div className="flex-1 min-h-[210px] bg-[#0D0F14] border border-dashed border-white/15 rounded-lg p-5 flex flex-col items-center justify-center text-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+                    <Film className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1 max-w-md">
+                    <h4 className="text-sm font-semibold text-white">
+                      Trích xuất phụ đề tối ưu từ JSON Phân cảnh
+                    </h4>
+                    <p className="text-xs text-[#8E95A5] leading-relaxed">
+                      Tự động đọc các cảnh (shots), thời lượng từng cảnh, lời thoại nhân vật và
+                      phần dẫn chuyện; tự ngắt câu gọn 1–2 dòng và đánh dấu từ nhấn thông minh.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <label className="px-3.5 py-2 rounded-md bg-[#FF5A1F] hover:bg-[#E84D14] text-xs font-semibold text-white cursor-pointer flex items-center gap-1.5">
+                      <Braces className="w-3.5 h-3.5" />
+                      <span>Chọn file .JSON phân cảnh</span>
+                      <input
+                        type="file"
+                        accept=".json,application/json"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (f) {
+                            try {
+                              const raw = await f.text();
+                              if (!handleTryLoadStoryboardText(raw)) {
+                                setJsonError(
+                                  'Tệp JSON này không có cấu trúc shots/screenplay của ứng dụng phân cảnh.'
+                                );
+                              }
+                            } catch (err) {
+                              setJsonError(
+                                err instanceof Error ? err.message : 'Không thể đọc tệp JSON.'
+                              );
+                            }
+                          }
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={loadingSampleSb}
+                      onClick={handleLoadSampleStoryboard}
+                      className="px-3.5 py-2 rounded-md bg-[#1A1E28] hover:bg-[#222735] border border-white/12 text-xs font-medium text-[#E2E5EC] cursor-pointer disabled:opacity-50"
+                    >
+                      {loadingSampleSb ? 'Đang nạp mẫu...' : 'Nạp mẫu Sintel (42 cảnh)'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
                 <>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleInsertSplitNewline()}
-                    title="Xuống dòng tách thành câu mới tại con trỏ (Shift+Enter)"
-                    className="px-2 sm:px-2.5 py-1.5 rounded text-xs font-medium bg-[#171A21] hover:bg-[#222733] border border-[#34D399]/35 text-[#E2E5EC] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <CornerDownLeft className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-                    <span className="max-w-[130px] sm:max-w-none truncate">{splitButtonLabel}</span>
-                  </button>
+                  {/* Summary Header */}
+                  <div className="bg-[#0E1015] border border-white/10 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-white truncate">
+                        {storyboardResult.summary.title}
+                      </div>
+                      <div className="text-[11px] text-[#8E95A5] font-mono-tabular mt-0.5">
+                        {storyboardResult.summary.sceneCount} cảnh ·{' '}
+                        {storyboardResult.summary.shotCount} shot ·{' '}
+                        {formatTimecodeShort(storyboardResult.summary.totalDurationSec)} ·{' '}
+                        <span className="text-[#34D399] font-sans font-semibold">
+                          {storyboardResult.cues.length} câu phụ đề
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <label className="px-2.5 py-1.5 rounded bg-[#1A1E28] hover:bg-[#222735] border border-white/10 text-[11px] font-medium text-[#E2E5EC] cursor-pointer">
+                        Đổi file JSON
+                        <input
+                          type="file"
+                          accept=".json,application/json"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (f) {
+                              try {
+                                const raw = await f.text();
+                                if (!handleTryLoadStoryboardText(raw)) {
+                                  setJsonError(
+                                    'Tệp JSON này không có cấu trúc phân cảnh hợp lệ.'
+                                  );
+                                }
+                              } catch (err) {
+                                setJsonError(
+                                  err instanceof Error ? err.message : 'Không thể đọc JSON.'
+                                );
+                              }
+                            }
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleDownloadSrt}
+                        title="Tải file .SRT từ phân cảnh này"
+                        className="px-2.5 py-1.5 rounded bg-[#1A1E28] hover:bg-[#222735] border border-white/10 text-[11px] text-[#38BDF8] flex items-center gap-1 cursor-pointer"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>.SRT</span>
+                      </button>
+                    </div>
+                  </div>
 
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      const next = scriptToWordPerLine(scriptText);
-                      if (!next) return;
-                      pendingSelectionRef.current = { start: 0, end: 0, focus: true };
-                      setScriptText(next);
-                      updateSelectionSafe(0, 0, next.length);
-                    }}
-                    title="Tách mỗi từ thành 1 câu riêng biệt (giữ nguyên toàn bộ [nhấn mạnh])"
-                    className="px-2 sm:px-2.5 py-1.5 rounded text-xs font-medium bg-[#171A21] hover:bg-[#222733] border border-[#A78BFA]/40 text-[#DDD6FE] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Scissors className="w-3.5 h-3.5 text-[#A78BFA] shrink-0" />
-                    <span>Mỗi từ 1 câu</span>
-                  </button>
+                  {/* Extraction Mode Selector */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 shrink-0">
+                    {(
+                      [
+                        {
+                          id: 'narration_and_dialogue' as StoryboardExtractMode,
+                          title: 'Kể chuyện & Thoại',
+                          desc: 'Đầy đủ lời dẫn + thoại, ngắt câu gọn khớp từng shot',
+                        },
+                        {
+                          id: 'notes_summary' as StoryboardExtractMode,
+                          title: 'Tóm tắt cảnh + Thoại',
+                          desc: 'Dùng ghi chú súc tích mỗi cảnh + lời thoại nhân vật',
+                        },
+                        {
+                          id: 'dialogue_only' as StoryboardExtractMode,
+                          title: 'Chỉ Lời thoại',
+                          desc: `Chỉ giữ ${storyboardResult.summary.dialogueCount} câu nhân vật nói`,
+                        },
+                      ]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setStoryboardOptions((prev) => ({
+                            ...prev,
+                            mode: opt.id,
+                            showSpeakerPrefix:
+                              opt.id === 'dialogue_only' ? true : prev.showSpeakerPrefix,
+                          }))
+                        }
+                        className={`p-2.5 rounded-md border text-left transition-colors cursor-pointer ${
+                          storyboardOptions.mode === opt.id
+                            ? 'bg-[#FF5A1F]/14 border-[#FF5A1F]'
+                            : 'bg-[#171A21] border-white/8 hover:border-white/20'
+                        }`}
+                      >
+                        <div className="text-xs font-semibold text-white">{opt.title}</div>
+                        <div className="text-[10.5px] text-[#8E95A5] mt-0.5 leading-snug">
+                          {opt.desc}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Fine Controls */}
+                  <div className="bg-[#0E1015] border border-white/8 rounded-md p-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[#CBD5E1] shrink-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[#8E95A5]">Độ dài câu:</span>
+                      {[
+                        { label: 'Ngắn (48)', val: 48 },
+                        { label: 'Tối ưu (62)', val: 62 },
+                        { label: 'Dài (82)', val: 82 },
+                      ].map((preset) => (
+                        <button
+                          key={preset.val}
+                          type="button"
+                          onClick={() =>
+                            setStoryboardOptions((p) => ({ ...p, maxCharsPerCue: preset.val }))
+                          }
+                          className={`px-2 py-0.5 rounded border text-[10.5px] cursor-pointer ${
+                            storyboardOptions.maxCharsPerCue === preset.val
+                              ? 'bg-[#34D399]/18 border-[#34D399] text-[#34D399] font-semibold'
+                              : 'bg-[#171A21] border-white/10 text-[#9BA3B4] hover:text-white'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={storyboardOptions.autoEmphasis}
+                        onChange={(e) =>
+                          setStoryboardOptions((p) => ({ ...p, autoEmphasis: e.target.checked }))
+                        }
+                        className="accent-[#FF5A1F]"
+                      />
+                      <span>Tự nhấn nhân vật &amp; từ khóa</span>
+                    </label>
+
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={storyboardOptions.showSpeakerPrefix}
+                        onChange={(e) =>
+                          setStoryboardOptions((p) => ({
+                            ...p,
+                            showSpeakerPrefix: e.target.checked,
+                          }))
+                        }
+                        className="accent-[#FF5A1F]"
+                      />
+                      <span>Hiện tên người nói</span>
+                    </label>
+
+                    {storyboardOptions.mode === 'dialogue_only' && (
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={storyboardOptions.keepOriginalTiming}
+                          onChange={(e) =>
+                            setStoryboardOptions((p) => ({
+                              ...p,
+                              keepOriginalTiming: e.target.checked,
+                            }))
+                          }
+                          className="accent-[#38BDF8]"
+                        />
+                        <span>Giữ đúng mốc thời gian từng shot</span>
+                      </label>
+                    )}
+
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={!storyboardOptions.includeCredits}
+                        onChange={(e) =>
+                          setStoryboardOptions((p) => ({
+                            ...p,
+                            includeCredits: !e.target.checked,
+                          }))
+                        }
+                        className="accent-[#FF5A1F]"
+                      />
+                      <span>Bỏ phần credit / liên kết cuối</span>
+                    </label>
+
+                    {onImportStoryboard && (
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={syncStoryboardMeta}
+                          onChange={(e) => setSyncStoryboardMeta(e.target.checked)}
+                          className="accent-[#34D399]"
+                        />
+                        <span>
+                          Đổi tên &amp; tỉ lệ ({storyboardResult.summary.recommendedAspectRatio})
+                        </span>
+                      </label>
+                    )}
+                  </div>
+
+                  {/* Preview Extracted Cues */}
+                  <div className="flex-1 min-h-[150px] max-h-[240px] overflow-y-auto space-y-1.5 pr-1">
+                    {storyboardResult.cues.map((cue) => {
+                      const { flatWords } = tokenizeCueText(cue.text);
+                      return (
+                        <div
+                          key={cue.id}
+                          className="px-2.5 py-2 rounded bg-[#0D0F14] border border-white/8 flex items-start gap-2.5 text-xs"
+                        >
+                          <span className="font-mono-tabular text-[10.5px] text-[#38BDF8] shrink-0 pt-0.5">
+                            #{cue.index} · {formatTimecodeShort(cue.startSec)}→
+                            {formatTimecodeShort(cue.endSec)}
+                          </span>
+                          <div className="min-w-0 flex-1 text-[#E2E5EC] leading-snug">
+                            {flatWords.map((tok, wi) => {
+                              const isEmph = Boolean(cue.wordStyles[tok.wordIndex]?.emphasized);
+                              return (
+                                <React.Fragment key={tok.wordIndex}>
+                                  {wi > 0 && ' '}
+                                  <span
+                                    className={
+                                      isEmph
+                                        ? 'text-[#FF8C66] font-semibold bg-[#FF5A1F]/15 px-1 rounded'
+                                        : undefined
+                                    }
+                                  >
+                                    {tok.word}
+                                  </span>
+                                </React.Fragment>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </>
               )}
             </div>
-
-            <div className="flex items-center gap-2 shrink-0 ml-auto">
-              {mode === 'script' && (
-                <span className="sm:hidden text-[10.5px] font-mono-tabular text-[#34D399] whitespace-nowrap">
-                  {calibratedCues.length} câu · {formatTimecodeShort(audioDurationSec)}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={handleDownloadSrt}
-                title="Xuất tải .SRT"
-                className="p-1.5 sm:p-0 text-xs text-[#38BDF8] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Xuất tải .SRT</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Editor Area */}
-          {mode === 'script' ? (
+          ) : mode === 'script' ? (
             <div className="flex flex-col gap-2 flex-1 min-h-0">
               <div className="hidden sm:flex items-center justify-between text-[11px] text-[#9BA3B4] flex-wrap gap-2 shrink-0">
                 <span>
@@ -808,13 +1231,24 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
           <div className="hidden sm:flex text-[11px] text-[#8E95A5] items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
             <span>
-              {mode === 'script'
+              {mode === 'storyboard'
+                ? 'Tự động tách câu theo thời lượng shot & đánh dấu từ khóa'
+                : mode === 'script'
                 ? 'Tự động chia thời lượng theo độ dài câu & nhịp âm thanh'
                 : 'Giữ nguyên mã thời gian SRT bạn đã nhập'}
             </span>
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
+            {mode === 'storyboard' && storyboardResult && storyboardResult.cues.length > 0 && (
+              <button
+                type="button"
+                onClick={() => handleSwitchMode('script')}
+                className="px-3 py-2 text-xs font-medium text-[#CBD5E1] hover:text-white bg-[#1A1E28] hover:bg-[#242A38] border border-white/10 rounded-md cursor-pointer whitespace-nowrap"
+              >
+                Chỉnh tay
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -824,9 +1258,24 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
             </button>
             <button
               type="button"
-              disabled={mode === 'script' ? calibratedCues.length === 0 : !srtText.trim()}
+              disabled={
+                mode === 'storyboard'
+                  ? !storyboardResult || storyboardResult.cues.length === 0
+                  : mode === 'script'
+                  ? calibratedCues.length === 0
+                  : !srtText.trim()
+              }
               onClick={() => {
-                if (mode === 'script') {
+                if (mode === 'storyboard') {
+                  if (storyboardResult && storyboardResult.cues.length > 0) {
+                    if (onImportStoryboard) {
+                      onImportStoryboard(storyboardResult, syncStoryboardMeta);
+                    } else {
+                      onImportCues(storyboardResult.cues);
+                    }
+                    onClose();
+                  }
+                } else if (mode === 'script') {
                   if (calibratedCues.length > 0) {
                     onImportCues(calibratedCues);
                     onClose();
@@ -838,7 +1287,9 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
               }}
               className="flex-1 sm:flex-none px-4 py-2 bg-[#FF5A1F] hover:bg-[#E84D14] disabled:opacity-40 text-white text-xs font-semibold rounded-md cursor-pointer disabled:cursor-not-allowed text-center"
             >
-              {mode === 'script'
+              {mode === 'storyboard'
+                ? 'Áp dụng Phụ đề Phân cảnh'
+                : mode === 'script'
                 ? 'Cân Audio & Lưu vào Dự án'
                 : 'Áp dụng SRT vào Timeline'}
             </button>

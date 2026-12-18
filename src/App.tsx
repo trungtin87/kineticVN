@@ -72,6 +72,11 @@ import {
   syncCuesWithAudio,
   tokenizeCueText,
 } from './utils/srtParser';
+import {
+  extractSubtitlesFromStoryboardJson,
+  isStoryboardJsonObject,
+  StoryboardExtractionResult,
+} from './utils/storyboardParser';
 import { STYLE_TEMPLATES, StyleTemplate } from './utils/styleTemplates';
 
 type MobileSection = 'cues' | 'cueEdit' | 'style' | 'timeline';
@@ -943,12 +948,38 @@ export default function App() {
   };
 
   const handleImportWordJson = (jsonText: string) => {
+    const parsedJson = JSON.parse(jsonText);
+    if (isStoryboardJsonObject(parsedJson)) {
+      const tpl = resolveEmphasisTemplate(sharedEmphasisPreset, project.typography);
+      const sbResult = extractSubtitlesFromStoryboardJson(parsedJson, {
+        emphasisTemplate: tpl,
+      });
+      if (sbResult.cues.length > 0) {
+        handleImportStoryboard(sbResult, true);
+      }
+      return;
+    }
     const parsed = parseWordTimestampsJson(jsonText);
     if (parsed.length > 0) {
       setProject((p) => ({ ...p, cues: parsed }));
       setSelectedCueId(parsed[0].id);
       seekTo(parsed[0].startSec + 0.05);
     }
+  };
+
+  const handleImportStoryboard = (
+    result: StoryboardExtractionResult,
+    syncProjectMeta: boolean
+  ) => {
+    if (result.cues.length === 0) return;
+    setProject((p) => ({
+      ...p,
+      name: syncProjectMeta && result.summary.title ? result.summary.title : p.name,
+      aspectRatio: syncProjectMeta ? result.summary.recommendedAspectRatio : p.aspectRatio,
+      cues: result.cues,
+    }));
+    setSelectedCueId(result.cues[0].id);
+    seekTo(result.cues[0].startSec + 0.05);
   };
 
   const handleUploadAudioFile = (file: File) => {
@@ -1590,6 +1621,20 @@ export default function App() {
   const handleImportProjectJson = async (file: File) => {
     try {
       const raw = await file.text();
+      const parsedObj = JSON.parse(raw);
+      if (isStoryboardJsonObject(parsedObj)) {
+        const tpl = resolveEmphasisTemplate(sharedEmphasisPreset, project.typography);
+        const sbResult = extractSubtitlesFromStoryboardJson(parsedObj, {
+          emphasisTemplate: tpl,
+        });
+        if (sbResult.cues.length === 0) {
+          throw new Error('Không tìm thấy lời thoại hoặc nội dung cảnh hợp lệ trong tệp phân cảnh.');
+        }
+        handleImportStoryboard(sbResult, true);
+        setStatusError(null);
+        return;
+      }
+
       const loaded = parseProjectJsonText(raw);
       setProject(loaded);
       setSelectedCueId(loaded.cues[0]?.id ?? null);
@@ -2374,6 +2419,7 @@ export default function App() {
           onImportCues={handleImportCues}
           onImportSrtText={handleImportSrtText}
           onImportWordJson={handleImportWordJson}
+          onImportStoryboard={handleImportStoryboard}
           onUploadAudio={handleUploadAudioFile}
         />
       )}

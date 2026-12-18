@@ -1,0 +1,2119 @@
+{
+  "id": "proj_sintel_official",
+  "title": "SINTEL (DỰ ÁN PHIM MỞ DURIAN)",
+  "info": "Bản mẫu chính thức · 41 cảnh cắt từ phim gốc + Phần kết & Tri ân tác giả · CinemaScope 1920×820",
+  "synopsis": "Sintel bị phục kích giữa bão tuyết trên đường tới Vùng đất của Những Người Gác Cổng, hồi tưởng lại những ngày tháng cứu và gắn bó cùng chú rồng con Scales trước khi đối mặt với sự thật tàn khốc trong hang động rồng.",
+  "sourceUrl": "https://video.blender.org/w/2PcJe5aZqozRvH7MJ8BTmC",
+  "attribution": "Xin trân trọng cảm ơn và tri ân sâu sắc đạo diễn Colin Levy, nhà sản xuất Ton Roosendaal, biên kịch Esther Wouda, tác giả cốt truyện Martin Lodewijk cùng toàn thể đội ngũ nghệ sĩ Blender Foundation (Dự án phim mở Durian — Sintel, 2010) đã sáng tạo và chia sẻ miễn phí bộ phim này theo giấy phép Creative Commons CC BY 3.0.",
+  "coverStyle": "dusk",
+  "style": "ink",
+  "canvasWidth": 1920,
+  "canvasHeight": 820,
+  "sceneNumbering": "automatic",
+  "scriptDetails": {
+    "scriptTitle": "SINTEL (DỰ ÁN PHIM MỞ DURIAN)",
+    "authors": "Esther Wouda (Truyện: Martin Lodewijk) · Đạo diễn: Colin Levy · Blender Foundation",
+    "contact": "https://video.blender.org/w/2PcJe5aZqozRvH7MJ8BTmC · Giấy phép Creative Commons CC BY 3.0",
+    "draftDate": "Bản dịch học tập · Creative Commons CC BY 3.0",
+    "version": "1.0"
+  },
+  "screenplayMeta": {
+    "subtitle": "Kịch bản đầy đủ phim ngắn mã nguồn mở · Blender Open Movie (Sintel, 2010)",
+    "credit": "Biên kịch gốc & Đội ngũ sáng tạo",
+    "source": "https://video.blender.org/w/2PcJe5aZqozRvH7MJ8BTmC",
+    "copyright": "Creative Commons CC BY 3.0 · Blender Foundation (Project Durian)",
+    "showSceneNumbers": true
+  },
+  "screenplay": [
+    {
+      "id": "sintel_sp_h_1",
+      "type": "scene-heading",
+      "text": "NGOẠI. ĐỒNG TUYẾT TRÊN NÚI CAO - NGÀY",
+      "sceneNumber": "1",
+      "synopsis": "Sintel bị phục kích giữa bão tuyết, hạ gục chiến binh canh giữ và cướp ngọn giáo."
+    },
+    {
+      "id": "sintel_sp_a_1",
+      "type": "action",
+      "text": "Bão tuyết dữ dội gào thét qua một vùng hoang mạc đóng băng trơ trọi. SINTEL, mình mẩy bầm dập, quấn áo choàng dày và rỉ máu, loạng choạng bước qua lớp tuyết sâu ngập gối."
+    },
+    {
+      "id": "sintel_sp_a_2",
+      "type": "action",
+      "text": "Một CHIẾN BINH to lớn, dữ tợn bất ngờ lao ra từ màn sương trắng, quật ngã Sintel xuống nền tuyết bằng một cú đánh tàn bạo."
+    },
+    {
+      "id": "sintel_sp_a_3",
+      "type": "action",
+      "text": "Sintel vùng vẫy, né đòn hiểm và dùng kỹ năng chiến đấu cùng lưỡi dao đen ngắn để phản công. Với một đòn quyết định, nàng ghim chặt hắn xuống tuyết, giật lấy ngọn giáo dài rồi bỏ lại kẻ thù giữa giá lạnh."
+    },
+    {
+      "id": "sintel_sp_h_2",
+      "type": "scene-heading",
+      "text": "NỘI. TÚP LỀU CỦA PHÁP SƯ - LIÊN TIẾP",
+      "sceneNumber": "2",
+      "synopsis": "Sintel ngã gục trước cửa lều ấm áp và trò chuyện cùng vị Pháp sư già."
+    },
+    {
+      "id": "sintel_sp_a_4",
+      "type": "action",
+      "text": "Sintel xô bật cánh cửa gỗ của một túp lều ấm áp ánh đèn leo lét rồi đổ gục xuống sàn. Một PHÁP SƯ già đang cời than bên bếp lửa. Ông điềm tĩnh ngước lên nhìn nàng tự băng bó vết thương."
+    },
+    {
+      "id": "sintel_sp_c_5",
+      "type": "character",
+      "text": "PHÁP SƯ"
+    },
+    {
+      "id": "sintel_sp_d_5",
+      "type": "dialogue",
+      "text": "Lưỡi dao này mang quá khứ đen tối. Nó đã đổ quá nhiều máu vô tội. Cô thật dại dột khi độc hành mà chẳng chuẩn bị gì. May cho cô là máu vẫn còn chảy trong huyết quản."
+    },
+    {
+      "id": "sintel_sp_c_6",
+      "type": "character",
+      "text": "SINTEL"
+    },
+    {
+      "id": "sintel_sp_d_6",
+      "type": "dialogue",
+      "text": "Cảm ơn ông."
+    },
+    {
+      "id": "sintel_sp_c_7",
+      "type": "character",
+      "text": "PHÁP SƯ"
+    },
+    {
+      "id": "sintel_sp_d_7",
+      "type": "dialogue",
+      "text": "Vậy... Điều gì đưa cô tới vùng đất của Những Người Gác Cổng?"
+    },
+    {
+      "id": "sintel_sp_c_8",
+      "type": "character",
+      "text": "SINTEL"
+    },
+    {
+      "id": "sintel_sp_d_8",
+      "type": "dialogue",
+      "text": "Cháu đang đi tìm một ai đó."
+    },
+    {
+      "id": "sintel_sp_c_9",
+      "type": "character",
+      "text": "PHÁP SƯ"
+    },
+    {
+      "id": "sintel_sp_d_9",
+      "type": "dialogue",
+      "text": "Một người rất thân thương? Một tri kỷ?"
+    },
+    {
+      "id": "sintel_sp_c_10",
+      "type": "character",
+      "text": "SINTEL"
+    },
+    {
+      "id": "sintel_sp_d_10",
+      "type": "dialogue",
+      "text": "Một con rồng."
+    },
+    {
+      "id": "sintel_sp_c_11",
+      "type": "character",
+      "text": "PHÁP SƯ"
+    },
+    {
+      "id": "sintel_sp_d_11",
+      "type": "dialogue",
+      "text": "Một cuộc săn đầy hiểm nguy cho kẻ đơn độc."
+    },
+    {
+      "id": "sintel_sp_c_12",
+      "type": "character",
+      "text": "SINTEL"
+    },
+    {
+      "id": "sintel_sp_d_12",
+      "type": "dialogue",
+      "text": "Từ ngày biết nhớ đến giờ, cháu vốn luôn chỉ có một mình."
+    },
+    {
+      "id": "sintel_sp_a_13",
+      "type": "action",
+      "text": "Pháp sư nhìn Sintel đầy thấu hiểu."
+    },
+    {
+      "id": "sintel_sp_c_14",
+      "type": "character",
+      "text": "PHÁP SƯ"
+    },
+    {
+      "id": "sintel_sp_d_14",
+      "type": "dialogue",
+      "text": "Hãy kể cho ta nghe câu chuyện của cô."
+    },
+    {
+      "id": "sintel_sp_a_15",
+      "type": "action",
+      "text": "Sintel khựng lại, đăm chiêu nhìn vào ngọn lửa bập bùng, để tâm trí trôi ngược về quá khứ."
+    },
+    {
+      "id": "sintel_sp_h_3",
+      "type": "scene-heading",
+      "text": "NGOẠI. THÀNH PHỐ ĐỔ NÁT (HỒI TƯỞNG) - NGÀY",
+      "sceneNumber": "3",
+      "synopsis": "Sintel thời niên thiếu nhặt được chú rồng con bị thương và đặt tên là Scales."
+    },
+    {
+      "id": "sintel_sp_a_16",
+      "type": "action",
+      "text": "Sintel khi còn nhỏ tuổi hơn, ánh mắt sáng trong, đang len lỏi qua những phế tích đổ nát hoang tàn của thành phố cổ."
+    },
+    {
+      "id": "sintel_sp_a_17",
+      "type": "action",
+      "text": "Một tiếng rên yếu ớt vang lên. Sintel lần theo âm thanh và tìm thấy một chú rồng con bất lực mắc kẹt dưới đống gạch vụn, một bên cánh bị rách toạc."
+    },
+    {
+      "id": "sintel_sp_c_18",
+      "type": "character",
+      "text": "SINTEL"
+    },
+    {
+      "id": "sintel_sp_d_18",
+      "type": "dialogue",
+      "text": "Sắp xong rồi. Suỵt... Này, nằm yên nào."
+    },
+    {
+      "id": "sintel_sp_a_19",
+      "type": "action",
+      "text": "Nàng nhẹ nhàng băng bó cánh cho nó, đút thức ăn và chăm sóc đến khi bình phục. Một sợi dây gắn bó sâu sắc nảy nở giữa hai kẻ cô độc. Nàng đặt tên nó là SCALES."
+    },
+    {
+      "id": "sintel_sp_h_4",
+      "type": "scene-heading",
+      "text": "NGOẠI. NHỮNG MÁI NHÀ THÀNH PHỐ (HỒI TƯỞNG) - NGÀY",
+      "sceneNumber": "4",
+      "synopsis": "Những ngày tháng hạnh phúc của Sintel và Scales trước biến cố."
+    },
+    {
+      "id": "sintel_sp_a_20",
+      "type": "action",
+      "text": "Scales lúc này đã lớn hơn, có thể lượn những quãng ngắn, tinh nghịch nô đùa cùng Sintel băng qua các mái ngói đất nung."
+    },
+    {
+      "id": "sintel_sp_c_21",
+      "type": "character",
+      "text": "SINTEL"
+    },
+    {
+      "id": "sintel_sp_d_21",
+      "type": "dialogue",
+      "text": "Bắt lấy nó, Scales! Cố lên!"
+    },
+    {
+      "id": "sintel_sp_a_22",
+      "type": "action",
+      "text": "Scales lượn vòng quanh nàng, rít vui sướng và nhào lộn giữa không trung đầy nắng."
+    },
+    {
+      "id": "sintel_sp_h_5",
+      "type": "scene-heading",
+      "text": "NGOẠI. VÁCH ĐÁ NÚI CAO (HỒI TƯỞNG) - NGÀY",
+      "sceneNumber": "5",
+      "synopsis": "Con rồng trưởng thành khổng lồ sà xuống cướp mất Scales."
+    },
+    {
+      "id": "sintel_sp_a_23",
+      "type": "action",
+      "text": "Trong lúc cả hai đang nghỉ chân trên mỏm đá thoáng đãng, một bóng đen rùng rợn bất ngờ trùm xuống. Một CON RỒNG TRƯỞNG THÀNH khổng lồ lao từ trên mây xuống như tia chớp."
+    },
+    {
+      "id": "sintel_sp_a_24",
+      "type": "action",
+      "text": "Trước khi Sintel kịp phản ứng, con rồng lớn quặp chặt Scales trong bộ vuốt sắt rồi vỗ cánh bay vút lên trời."
+    },
+    {
+      "id": "sintel_sp_c_25",
+      "type": "character",
+      "text": "SINTEL"
+    },
+    {
+      "id": "sintel_sp_d_25",
+      "type": "dialogue",
+      "text": "Scales? Đúng rồi! Cố lên! Scales!"
+    },
+    {
+      "id": "sintel_sp_a_26",
+      "type": "action",
+      "text": "Sintel gào khóc bất lực nhìn người bạn duy nhất bị xé khỏi tay mình, mở đầu cho cuộc tìm kiếm dai dẳng suốt nhiều năm trời."
+    },
+    {
+      "id": "sintel_sp_h_6",
+      "type": "scene-heading",
+      "text": "NỘI. TÚP LỀU CỦA PHÁP SƯ - HIỆN TẠI",
+      "sceneNumber": "6",
+      "synopsis": "Trở về thực tại, Pháp sư chỉ cho Sintel biết nơi loài rồng trú ngụ đang ở rất gần."
+    },
+    {
+      "id": "sintel_sp_a_27",
+      "type": "action",
+      "text": "Sintel bừng tỉnh khỏi dòng hồi ức, nước mắt rưng rưng khi nhìn vị Pháp sư."
+    },
+    {
+      "id": "sintel_sp_c_28",
+      "type": "character",
+      "text": "SINTEL"
+    },
+    {
+      "id": "sintel_sp_d_28",
+      "type": "dialogue",
+      "text": "Cháu đã thất bại rồi."
+    },
+    {
+      "id": "sintel_sp_c_29",
+      "type": "character",
+      "text": "PHÁP SƯ"
+    },
+    {
+      "id": "sintel_sp_d_29",
+      "type": "dialogue",
+      "text": "Cô chỉ không nhìn thấy thôi... Đây chính là vùng đất của rồng, Sintel ạ. Cô đã đến gần hơn cô tưởng nhiều."
+    },
+    {
+      "id": "sintel_sp_h_7",
+      "type": "scene-heading",
+      "text": "NGOẠI / NỘI. HANG ĐỘNG RỒNG TRÊN ĐỈNH NÚI - NGÀY",
+      "sceneNumber": "7",
+      "synopsis": "Cuộc đối đầu định mệnh và sự thật nghiệt ngã về dấu vết thời gian."
+    },
+    {
+      "id": "sintel_sp_a_30",
+      "type": "action",
+      "text": "Sintel trèo qua vách đá dựng đứng hiểm trở, kéo mình vào bên trong một hang đá rộng mênh mông cao tít trên tầng mây."
+    },
+    {
+      "id": "sintel_sp_a_31",
+      "type": "action",
+      "text": "Xương trắng và tro tàn vương vãi khắp mặt đất. Phía trước, nàng phát hiện một con rồng khổng lồ đang ngủ say, bên cạnh là một chú rồng non nhỏ bé. Đinh ninh con rồng lớn chính là kẻ đã cướp Scales năm xưa — còn rồng con là người bạn của mình — nàng rút vũ khí sẵn sàng."
+    },
+    {
+      "id": "sintel_sp_a_32",
+      "type": "action",
+      "text": "Tiếng bước chân đánh thức con rồng khổng lồ. Nó quay đầu lại, chạm mắt với Sintel."
+    },
+    {
+      "id": "sintel_sp_a_33",
+      "type": "action",
+      "text": "Con quái thú khổng lồ nhìn nàng không hề có sát khí tức thời, mà đầy sự nhận ra ngỡ ngàng và đau đớn. Nó chần chừ, cúi thấp đầu xuống nhún nhường, từ chối tung đòn phản kháng."
+    },
+    {
+      "id": "sintel_sp_a_34",
+      "type": "action",
+      "text": "Bị che mắt bởi nỗi ám ảnh tìm kiếm suốt bao năm, Sintel siết chặt trái tim, lao tới đâm ngập lưỡi dao đen vào lồng ngực con rồng trưởng thành."
+    },
+    {
+      "id": "sintel_sp_a_35",
+      "type": "action",
+      "text": "Con rồng đổ rầm xuống nền đá, trút hơi thở cuối cùng đầy bi thương."
+    },
+    {
+      "id": "sintel_sp_a_36",
+      "type": "action",
+      "text": "Sintel đứng đó trong tư thế chiến thắng, thở dốc nặng nhọc — rồi bất chợt đông cứng toàn thân."
+    },
+    {
+      "id": "sintel_sp_a_37",
+      "type": "action",
+      "text": "Nàng nhìn thấy một vết sẹo dài quen thuộc vắt ngang màng cánh con rồng lớn — chính xác là vết thương nàng từng tự tay băng bó năm xưa ở thành phố đổ nát."
+    },
+    {
+      "id": "sintel_sp_a_38",
+      "type": "action",
+      "text": "Nỗi kinh hoàng ập xuống như sấm sét. Nàng bàng hoàng hiểu ra sự thật tàn khốc: sinh vật khổng lồ này CHÍNH LÀ Scales đã lớn khôn. Suốt những năm tháng đằng đẵng đi tìm, nàng đã già đi, còn người bạn yêu quý của nàng đã trưởng thành — và nàng vừa tự tay giết chết thứ mình yêu thương nhất đời."
+    },
+    {
+      "id": "sintel_sp_a_39",
+      "type": "action",
+      "text": "Sintel quỵ xuống đầu gối, bật khóc nức nở bên xác người bạn tri kỷ."
+    },
+    {
+      "id": "sintel_sp_a_40",
+      "type": "action",
+      "text": "Phía sau nàng, chú rồng con rên khe khẽ, rụt rè bước ra khỏi bóng tối, ngước đôi mắt ngây thơ dõi theo nàng."
+    },
+    {
+      "id": "sintel_sp_a_41",
+      "type": "action",
+      "text": "Chậm rãi, tan nát và tiều tụy, Sintel đứng dậy loạng choạng bước ra khỏi hang động hướng về ánh mặt trời chói chang — chẳng hay biết đứa con của Scales đang lặng lẽ bước theo từng dấu chân của nàng."
+    },
+    {
+      "id": "sintel_sp_trans_end",
+      "type": "transition",
+      "text": "MỜ DẦN HẾT."
+    },
+    {
+      "id": "sintel_sp_h_8",
+      "type": "scene-heading",
+      "text": "PHẦN KẾT · NGUỒN PHIM & LỜI TRI ÂN TÁC GIẢ",
+      "sceneNumber": "8",
+      "synopsis": "Thông tin nguồn phim Sintel (2010), giấy phép CC BY 3.0 và lời tri ân các tác giả."
+    },
+    {
+      "id": "sintel_sp_a_tribute",
+      "type": "general",
+      "text": "Xin trân trọng cảm ơn và tri ân sâu sắc đạo diễn Colin Levy, nhà sản xuất Ton Roosendaal, biên kịch Esther Wouda, tác giả cốt truyện Martin Lodewijk cùng toàn thể đội ngũ nghệ sĩ Blender Foundation (Dự án phim mở Durian — Sintel, 2010) đã sáng tạo và chia sẻ miễn phí bộ phim này theo giấy phép Creative Commons CC BY 3.0."
+    },
+    {
+      "id": "sintel_sp_a_url",
+      "type": "general",
+      "text": "Liên kết phim gốc Sintel (2010): https://video.blender.org/w/2PcJe5aZqozRvH7MJ8BTmC"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "sintel_sc_01",
+      "title": "NGOẠI. ĐỒNG TUYẾT TRÊN NÚI CAO - NGÀY",
+      "synopsis": "Sintel bị phục kích giữa bão tuyết, hạ gục chiến binh canh giữ và cướp ngọn giáo."
+    },
+    {
+      "id": "sintel_sc_02",
+      "title": "NỘI. TÚP LỀU CỦA PHÁP SƯ - LIÊN TIẾP",
+      "synopsis": "Sintel ngã gục trước cửa lều ấm áp và trò chuyện cùng vị Pháp sư già."
+    },
+    {
+      "id": "sintel_sc_03",
+      "title": "NGOẠI. THÀNH PHỐ ĐỔ NÁT (HỒI TƯỞNG) - NGÀY",
+      "synopsis": "Sintel thời niên thiếu nhặt được chú rồng con bị thương và đặt tên là Scales."
+    },
+    {
+      "id": "sintel_sc_04",
+      "title": "NGOẠI. NHỮNG MÁI NHÀ THÀNH PHỐ (HỒI TƯỞNG) - NGÀY",
+      "synopsis": "Những ngày tháng hạnh phúc của Sintel và Scales trước biến cố."
+    },
+    {
+      "id": "sintel_sc_05",
+      "title": "NGOẠI. VÁCH ĐÁ NÚI CAO (HỒI TƯỞNG) - NGÀY",
+      "synopsis": "Con rồng trưởng thành khổng lồ sà xuống cướp mất Scales."
+    },
+    {
+      "id": "sintel_sc_06",
+      "title": "NỘI. TÚP LỀU CỦA PHÁP SƯ - HIỆN TẠI",
+      "synopsis": "Trở về thực tại, Pháp sư chỉ cho Sintel biết nơi loài rồng trú ngụ đang ở rất gần."
+    },
+    {
+      "id": "sintel_sc_07",
+      "title": "NGOẠI / NỘI. HANG ĐỘNG RỒNG TRÊN ĐỈNH NÚI - NGÀY",
+      "synopsis": "Cuộc đối đầu định mệnh và sự thật nghiệt ngã về dấu vết thời gian."
+    },
+    {
+      "id": "sintel_sc_08_credits",
+      "title": "PHẦN KẾT · NGUỒN PHIM & LỜI TRI ÂN TÁC GIẢ",
+      "synopsis": "Thông tin tác giả, giấy phép Creative Commons CC BY 3.0, liên kết phim gốc Sintel (2010) và lời cảm ơn tri ân."
+    }
+  ],
+  "shots": [
+    {
+      "id": "sintel_shot_01",
+      "sceneId": "sintel_sc_01",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Toàn cảnh rộng (thấy rõ cả không gian lớn)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Di chuyển máy theo nhân vật",
+        "duration": 5.5,
+        "lens": "35mm CinemaScope",
+        "notes": "Mở đầu giữa cơn bão tuyết mịt mù trên vùng núi cao."
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_01",
+          "type": "action",
+          "text": "Bão tuyết dữ dội gào thét qua một vùng hoang mạc đóng băng trơ trọi. SINTEL, mình mẩy bầm dập, quấn áo choàng dày và rỉ máu, loạng choạng bước qua lớp tuyết sâu ngập gối."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_01",
+          "type": "image",
+          "name": "Cảnh phim Sintel #01",
+          "src": "/assets/sintel/shot_01.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_02",
+      "sceneId": "sintel_sc_01",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cảnh (từ thắt lưng trở lên)",
+        "cameraAngle": "Góc thấp (nhìn từ dưới lên)",
+        "movement": "Quay ngang trái hoặc phải",
+        "duration": 4.5,
+        "lens": "35mm CinemaScope",
+        "notes": "Cú phục kích bất ngờ từ màn sương tuyết."
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_02",
+          "type": "action",
+          "text": "Một CHIẾN BINH to lớn, dữ tợn bất ngờ lao ra từ màn sương trắng, quật ngã Sintel xuống nền tuyết bằng một cú đánh tàn bạo."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_02",
+          "type": "image",
+          "name": "Cảnh phim Sintel #02",
+          "src": "/assets/sintel/shot_02.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_03",
+      "sceneId": "sintel_sc_01",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung toàn (từ đầu gối trở lên)",
+        "cameraAngle": "Góc nghiêng (tạo cảm giác kịch tính)",
+        "movement": "Di chuyển máy theo nhân vật",
+        "duration": 6,
+        "lens": "35mm CinemaScope",
+        "notes": "Giao chiến quyết liệt, Sintel đoạt ngọn giáo và tiếp tục hành trình."
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_03",
+          "type": "action",
+          "text": "Sintel vùng vẫy, né đòn hiểm và dùng kỹ năng chiến đấu cùng lưỡi dao đen ngắn để phản công. Với một đòn quyết định, nàng ghim chặt hắn xuống tuyết, giật lấy ngọn giáo dài rồi bỏ lại kẻ thù giữa giá lạnh."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_03",
+          "type": "image",
+          "name": "Cảnh phim Sintel #03",
+          "src": "/assets/sintel/shot_03.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_04",
+      "sceneId": "sintel_sc_02",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Toàn cảnh (thấy toàn thân nhân vật)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 5.5,
+        "lens": "35mm CinemaScope",
+        "notes": "Chuyển không gian từ bão tuyết lạnh lẽo vào ánh lửa ấm trong túp lều."
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_04",
+          "type": "action",
+          "text": "Sintel xô bật cánh cửa gỗ của một túp lều ấm áp ánh đèn leo lét rồi đổ gục xuống sàn. Một PHÁP SƯ già đang cời than bên bếp lửa. Ông điềm tĩnh ngước lên nhìn nàng tự băng bó vết thương."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_04",
+          "type": "image",
+          "name": "Cảnh phim Sintel #04",
+          "src": "/assets/sintel/shot_04.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_05",
+      "sceneId": "sintel_sc_02",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cận (từ ngực trở lên)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 6.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_05",
+          "type": "dialogue",
+          "speaker": "PHÁP SƯ",
+          "text": "Lưỡi dao này mang quá khứ đen tối. Nó đã đổ quá nhiều máu vô tội. Cô thật dại dột khi độc hành mà chẳng chuẩn bị gì. May cho cô là máu vẫn còn chảy trong huyết quản.",
+          "voiceProfile": "male"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_05",
+          "type": "image",
+          "name": "Cảnh phim Sintel #05",
+          "src": "/assets/sintel/shot_05.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_06",
+      "sceneId": "sintel_sc_02",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Cận cảnh (gương mặt hoặc chi tiết)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 2.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_06",
+          "type": "dialogue",
+          "speaker": "SINTEL",
+          "text": "Cảm ơn ông.",
+          "voiceProfile": "female"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_06",
+          "type": "image",
+          "name": "Cảnh phim Sintel #06",
+          "src": "/assets/sintel/shot_06.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_07",
+      "sceneId": "sintel_sc_02",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cận (từ ngực trở lên)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 4,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_07",
+          "type": "dialogue",
+          "speaker": "PHÁP SƯ",
+          "text": "Vậy... Điều gì đưa cô tới vùng đất của Những Người Gác Cổng?",
+          "voiceProfile": "male"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_07",
+          "type": "image",
+          "name": "Cảnh phim Sintel #07",
+          "src": "/assets/sintel/shot_07.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_08",
+      "sceneId": "sintel_sc_02",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Cận cảnh (gương mặt hoặc chi tiết)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 3,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_08",
+          "type": "dialogue",
+          "speaker": "SINTEL",
+          "text": "Cháu đang đi tìm một ai đó.",
+          "voiceProfile": "female"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_08",
+          "type": "image",
+          "name": "Cảnh phim Sintel #08",
+          "src": "/assets/sintel/shot_08.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_09",
+      "sceneId": "sintel_sc_02",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cận (từ ngực trở lên)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 3,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_09",
+          "type": "dialogue",
+          "speaker": "PHÁP SƯ",
+          "text": "Một người rất thân thương? Một tri kỷ?",
+          "voiceProfile": "male"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_09",
+          "type": "image",
+          "name": "Cảnh phim Sintel #09",
+          "src": "/assets/sintel/shot_09.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_10",
+      "sceneId": "sintel_sc_02",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Cận cảnh (gương mặt hoặc chi tiết)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 2.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_10",
+          "type": "dialogue",
+          "speaker": "SINTEL",
+          "text": "Một con rồng.",
+          "voiceProfile": "female"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_10",
+          "type": "image",
+          "name": "Cảnh phim Sintel #10",
+          "src": "/assets/sintel/shot_10.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_11",
+      "sceneId": "sintel_sc_02",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cận (từ ngực trở lên)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 3.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_11",
+          "type": "dialogue",
+          "speaker": "PHÁP SƯ",
+          "text": "Một cuộc săn đầy hiểm nguy cho kẻ đơn độc.",
+          "voiceProfile": "male"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_11",
+          "type": "image",
+          "name": "Cảnh phim Sintel #11",
+          "src": "/assets/sintel/shot_11.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_12",
+      "sceneId": "sintel_sc_02",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Cận cảnh (gương mặt hoặc chi tiết)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 3.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_12",
+          "type": "dialogue",
+          "speaker": "SINTEL",
+          "text": "Từ ngày biết nhớ đến giờ, cháu vốn luôn chỉ có một mình.",
+          "voiceProfile": "female"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_12",
+          "type": "image",
+          "name": "Cảnh phim Sintel #12",
+          "src": "/assets/sintel/shot_12.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_13",
+      "sceneId": "sintel_sc_02",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cận (từ ngực trở lên)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 3,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_13",
+          "type": "action",
+          "text": "Pháp sư nhìn Sintel đầy thấu hiểu."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_13",
+          "type": "image",
+          "name": "Cảnh phim Sintel #13",
+          "src": "/assets/sintel/shot_13.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_14",
+      "sceneId": "sintel_sc_02",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cận (từ ngực trở lên)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 3.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_14",
+          "type": "dialogue",
+          "speaker": "PHÁP SƯ",
+          "text": "Hãy kể cho ta nghe câu chuyện của cô.",
+          "voiceProfile": "male"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_14",
+          "type": "image",
+          "name": "Cảnh phim Sintel #14",
+          "src": "/assets/sintel/shot_14.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_15",
+      "sceneId": "sintel_sc_02",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Cận cảnh (gương mặt hoặc chi tiết)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Đẩy máy tiến gần nhân vật",
+        "duration": 4,
+        "lens": "35mm CinemaScope",
+        "notes": "Ánh lửa hắt lên gương mặt Sintel, dẫn vào hồi tưởng.",
+        "transitionOut": {
+          "type": "dissolve",
+          "durationSec": 0.7
+        }
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_15",
+          "type": "action",
+          "text": "Sintel khựng lại, đăm chiêu nhìn vào ngọn lửa bập bùng, để tâm trí trôi ngược về quá khứ."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_15",
+          "type": "image",
+          "name": "Cảnh phim Sintel #15",
+          "src": "/assets/sintel/shot_15.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_16",
+      "sceneId": "sintel_sc_03",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Toàn cảnh rộng (thấy rõ cả không gian lớn)",
+        "cameraAngle": "Góc cao (nhìn từ trên xuống)",
+        "movement": "Quay ngang trái hoặc phải",
+        "duration": 4.5,
+        "lens": "35mm CinemaScope",
+        "notes": "Hồi tưởng về thành phố đổ nát ấm sắc nắng xưa."
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_16",
+          "type": "action",
+          "text": "Sintel khi còn nhỏ tuổi hơn, ánh mắt sáng trong, đang len lỏi qua những phế tích đổ nát hoang tàn của thành phố cổ."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_16",
+          "type": "image",
+          "name": "Cảnh phim Sintel #16",
+          "src": "/assets/sintel/shot_16.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_17",
+      "sceneId": "sintel_sc_03",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cận (từ ngực trở lên)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Đẩy máy tiến gần nhân vật",
+        "duration": 4.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_17",
+          "type": "action",
+          "text": "Một tiếng rên yếu ớt vang lên. Sintel lần theo âm thanh và tìm thấy một chú rồng con bất lực mắc kẹt dưới đống gạch vụn, một bên cánh bị rách toạc."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_17",
+          "type": "image",
+          "name": "Cảnh phim Sintel #17",
+          "src": "/assets/sintel/shot_17.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_18",
+      "sceneId": "sintel_sc_03",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Cận cảnh (gương mặt hoặc chi tiết)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 3.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_18",
+          "type": "dialogue",
+          "speaker": "SINTEL",
+          "text": "Sắp xong rồi. Suỵt... Này, nằm yên nào.",
+          "voiceProfile": "female"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_18",
+          "type": "image",
+          "name": "Cảnh phim Sintel #18",
+          "src": "/assets/sintel/shot_18.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_19",
+      "sceneId": "sintel_sc_03",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cảnh (từ thắt lưng trở lên)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 5.5,
+        "lens": "35mm CinemaScope",
+        "notes": "Chi tiết băng bó vết thương ở cánh — manh mối then chốt của toàn bộ câu chuyện."
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_19",
+          "type": "action",
+          "text": "Nàng nhẹ nhàng băng bó cánh cho nó, đút thức ăn và chăm sóc đến khi bình phục. Một sợi dây gắn bó sâu sắc nảy nở giữa hai kẻ cô độc. Nàng đặt tên nó là SCALES."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_19",
+          "type": "image",
+          "name": "Cảnh phim Sintel #19",
+          "src": "/assets/sintel/shot_19.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_20",
+      "sceneId": "sintel_sc_04",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Toàn cảnh (thấy toàn thân nhân vật)",
+        "cameraAngle": "Góc thấp (nhìn từ dưới lên)",
+        "movement": "Di chuyển máy theo nhân vật",
+        "duration": 4.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_20",
+          "type": "action",
+          "text": "Scales lúc này đã lớn hơn, có thể lượn những quãng ngắn, tinh nghịch nô đùa cùng Sintel băng qua các mái ngói đất nung."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_20",
+          "type": "image",
+          "name": "Cảnh phim Sintel #20",
+          "src": "/assets/sintel/shot_20.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_21",
+      "sceneId": "sintel_sc_04",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cận (từ ngực trở lên)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Di chuyển máy theo nhân vật",
+        "duration": 3,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_21",
+          "type": "dialogue",
+          "speaker": "SINTEL",
+          "text": "Bắt lấy nó, Scales! Cố lên!",
+          "voiceProfile": "female"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_21",
+          "type": "image",
+          "name": "Cảnh phim Sintel #21",
+          "src": "/assets/sintel/shot_21.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_22",
+      "sceneId": "sintel_sc_04",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Toàn cảnh rộng (thấy rõ cả không gian lớn)",
+        "cameraAngle": "Góc thấp (nhìn từ dưới lên)",
+        "movement": "Quay dọc lên hoặc xuống",
+        "duration": 4,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_22",
+          "type": "action",
+          "text": "Scales lượn vòng quanh nàng, rít vui sướng và nhào lộn giữa không trung đầy nắng."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_22",
+          "type": "image",
+          "name": "Cảnh phim Sintel #22",
+          "src": "/assets/sintel/shot_22.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_23",
+      "sceneId": "sintel_sc_05",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Toàn cảnh rộng (thấy rõ cả không gian lớn)",
+        "cameraAngle": "Góc thấp (nhìn từ dưới lên)",
+        "movement": "Quay dọc lên hoặc xuống",
+        "duration": 4.5,
+        "lens": "35mm CinemaScope",
+        "notes": "Bóng đen khổng lồ đổ xuống bất ngờ giữa bầu trời."
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_23",
+          "type": "action",
+          "text": "Trong lúc cả hai đang nghỉ chân trên mỏm đá thoáng đãng, một bóng đen rùng rợn bất ngờ trùm xuống. Một CON RỒNG TRƯỞNG THÀNH khổng lồ lao từ trên mây xuống như tia chớp."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_23",
+          "type": "image",
+          "name": "Cảnh phim Sintel #23",
+          "src": "/assets/sintel/shot_23.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_24",
+      "sceneId": "sintel_sc_05",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung toàn (từ đầu gối trở lên)",
+        "cameraAngle": "Góc nghiêng (tạo cảm giác kịch tính)",
+        "movement": "Di chuyển máy theo nhân vật",
+        "duration": 4.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_24",
+          "type": "action",
+          "text": "Trước khi Sintel kịp phản ứng, con rồng lớn quặp chặt Scales trong bộ vuốt sắt rồi vỗ cánh bay vút lên trời."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_24",
+          "type": "image",
+          "name": "Cảnh phim Sintel #24",
+          "src": "/assets/sintel/shot_24.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_25",
+      "sceneId": "sintel_sc_05",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Cận cảnh (gương mặt hoặc chi tiết)",
+        "cameraAngle": "Góc thấp (nhìn từ dưới lên)",
+        "movement": "Máy đứng yên",
+        "duration": 3,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_25",
+          "type": "dialogue",
+          "speaker": "SINTEL",
+          "text": "Scales? Đúng rồi! Cố lên! Scales!",
+          "voiceProfile": "female"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_25",
+          "type": "image",
+          "name": "Cảnh phim Sintel #25",
+          "src": "/assets/sintel/shot_25.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_26",
+      "sceneId": "sintel_sc_05",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Toàn cảnh (thấy toàn thân nhân vật)",
+        "cameraAngle": "Góc cao (nhìn từ trên xuống)",
+        "movement": "Kéo máy lùi xa nhân vật",
+        "duration": 4.5,
+        "lens": "35mm CinemaScope",
+        "transitionOut": {
+          "type": "dissolve",
+          "durationSec": 0.7
+        }
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_26",
+          "type": "action",
+          "text": "Sintel gào khóc bất lực nhìn người bạn duy nhất bị xé khỏi tay mình, mở đầu cho cuộc tìm kiếm dai dẳng suốt nhiều năm trời."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_26",
+          "type": "image",
+          "name": "Cảnh phim Sintel #26",
+          "src": "/assets/sintel/shot_26.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_27",
+      "sceneId": "sintel_sc_06",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Cận cảnh (gương mặt hoặc chi tiết)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 3.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_27",
+          "type": "action",
+          "text": "Sintel bừng tỉnh khỏi dòng hồi ức, nước mắt rưng rưng khi nhìn vị Pháp sư."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_27",
+          "type": "image",
+          "name": "Cảnh phim Sintel #27",
+          "src": "/assets/sintel/shot_27.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_28",
+      "sceneId": "sintel_sc_06",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Cận cảnh (gương mặt hoặc chi tiết)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 2.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_28",
+          "type": "dialogue",
+          "speaker": "SINTEL",
+          "text": "Cháu đã thất bại rồi.",
+          "voiceProfile": "female"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_28",
+          "type": "image",
+          "name": "Cảnh phim Sintel #28",
+          "src": "/assets/sintel/shot_28.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_29",
+      "sceneId": "sintel_sc_06",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cận (từ ngực trở lên)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_29",
+          "type": "dialogue",
+          "speaker": "PHÁP SƯ",
+          "text": "Cô chỉ không nhìn thấy thôi... Đây chính là vùng đất của rồng, Sintel ạ. Cô đã đến gần hơn cô tưởng nhiều.",
+          "voiceProfile": "male"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_29",
+          "type": "image",
+          "name": "Cảnh phim Sintel #29",
+          "src": "/assets/sintel/shot_29.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_30",
+      "sceneId": "sintel_sc_07",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Toàn cảnh rộng (thấy rõ cả không gian lớn)",
+        "cameraAngle": "Góc thấp (nhìn từ dưới lên)",
+        "movement": "Quay dọc lên hoặc xuống",
+        "duration": 4.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_30",
+          "type": "action",
+          "text": "Sintel trèo qua vách đá dựng đứng hiểm trở, kéo mình vào bên trong một hang đá rộng mênh mông cao tít trên tầng mây."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_30",
+          "type": "image",
+          "name": "Cảnh phim Sintel #30",
+          "src": "/assets/sintel/shot_30.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_31",
+      "sceneId": "sintel_sc_07",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Toàn cảnh (thấy toàn thân nhân vật)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Đẩy máy tiến gần nhân vật",
+        "duration": 6.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_31",
+          "type": "action",
+          "text": "Xương trắng và tro tàn vương vãi khắp mặt đất. Phía trước, nàng phát hiện một con rồng khổng lồ đang ngủ say, bên cạnh là một chú rồng non nhỏ bé. Đinh ninh con rồng lớn chính là kẻ đã cướp Scales năm xưa — còn rồng con là người bạn của mình — nàng rút vũ khí sẵn sàng."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_31",
+          "type": "image",
+          "name": "Cảnh phim Sintel #31",
+          "src": "/assets/sintel/shot_31.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_32",
+      "sceneId": "sintel_sc_07",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cận (từ ngực trở lên)",
+        "cameraAngle": "Góc thấp (nhìn từ dưới lên)",
+        "movement": "Máy đứng yên",
+        "duration": 3.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_32",
+          "type": "action",
+          "text": "Tiếng bước chân đánh thức con rồng khổng lồ. Nó quay đầu lại, chạm mắt với Sintel."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_32",
+          "type": "image",
+          "name": "Cảnh phim Sintel #32",
+          "src": "/assets/sintel/shot_32.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_33",
+      "sceneId": "sintel_sc_07",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cận (từ ngực trở lên)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Đẩy máy tiến gần nhân vật",
+        "duration": 5,
+        "lens": "35mm CinemaScope",
+        "notes": "Khoảnh khắc con rồng nhận ra Sintel nhưng không hề tấn công."
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_33",
+          "type": "action",
+          "text": "Con quái thú khổng lồ nhìn nàng không hề có sát khí tức thời, mà đầy sự nhận ra ngỡ ngàng và đau đớn. Nó chần chừ, cúi thấp đầu xuống nhún nhường, từ chối tung đòn phản kháng."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_33",
+          "type": "image",
+          "name": "Cảnh phim Sintel #33",
+          "src": "/assets/sintel/shot_33.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_34",
+      "sceneId": "sintel_sc_07",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung toàn (từ đầu gối trở lên)",
+        "cameraAngle": "Góc nghiêng (tạo cảm giác kịch tính)",
+        "movement": "Đẩy máy tiến gần nhân vật",
+        "duration": 4.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_34",
+          "type": "action",
+          "text": "Bị che mắt bởi nỗi ám ảnh tìm kiếm suốt bao năm, Sintel siết chặt trái tim, lao tới đâm ngập lưỡi dao đen vào lồng ngực con rồng trưởng thành."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_34",
+          "type": "image",
+          "name": "Cảnh phim Sintel #34",
+          "src": "/assets/sintel/shot_34.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_35",
+      "sceneId": "sintel_sc_07",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Toàn cảnh (thấy toàn thân nhân vật)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Kéo máy lùi xa nhân vật",
+        "duration": 3.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_35",
+          "type": "action",
+          "text": "Con rồng đổ rầm xuống nền đá, trút hơi thở cuối cùng đầy bi thương."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_35",
+          "type": "image",
+          "name": "Cảnh phim Sintel #35",
+          "src": "/assets/sintel/shot_35.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_36",
+      "sceneId": "sintel_sc_07",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cận (từ ngực trở lên)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 3.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_36",
+          "type": "action",
+          "text": "Sintel đứng đó trong tư thế chiến thắng, thở dốc nặng nhọc — rồi bất chợt đông cứng toàn thân."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_36",
+          "type": "image",
+          "name": "Cảnh phim Sintel #36",
+          "src": "/assets/sintel/shot_36.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_37",
+      "sceneId": "sintel_sc_07",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Đặc tả (cực gần mắt, tay, đồ vật)",
+        "cameraAngle": "Góc cao (nhìn từ trên xuống)",
+        "movement": "Đẩy máy tiến gần nhân vật",
+        "duration": 4.5,
+        "lens": "35mm CinemaScope",
+        "notes": "Cao trào nhận ra vết sẹo trên cánh rồng."
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_37",
+          "type": "action",
+          "text": "Nàng nhìn thấy một vết sẹo dài quen thuộc vắt ngang màng cánh con rồng lớn — chính xác là vết thương nàng từng tự tay băng bó năm xưa ở thành phố đổ nát."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_37",
+          "type": "image",
+          "name": "Cảnh phim Sintel #37",
+          "src": "/assets/sintel/shot_37.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_38",
+      "sceneId": "sintel_sc_07",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Cận cảnh (gương mặt hoặc chi tiết)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 7.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_38",
+          "type": "action",
+          "text": "Nỗi kinh hoàng ập xuống như sấm sét. Nàng bàng hoàng hiểu ra sự thật tàn khốc: sinh vật khổng lồ này CHÍNH LÀ Scales đã lớn khôn. Suốt những năm tháng đằng đẵng đi tìm, nàng đã già đi, còn người bạn yêu quý của nàng đã trưởng thành — và nàng vừa tự tay giết chết thứ mình yêu thương nhất đời."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_38",
+          "type": "image",
+          "name": "Cảnh phim Sintel #38",
+          "src": "/assets/sintel/shot_38.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_39",
+      "sceneId": "sintel_sc_07",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cảnh (từ thắt lưng trở lên)",
+        "cameraAngle": "Góc cao (nhìn từ trên xuống)",
+        "movement": "Máy đứng yên",
+        "duration": 4.5,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_39",
+          "type": "action",
+          "text": "Sintel quỵ xuống đầu gối, bật khóc nức nở bên xác người bạn tri kỷ."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_39",
+          "type": "image",
+          "name": "Cảnh phim Sintel #39",
+          "src": "/assets/sintel/shot_39.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_40",
+      "sceneId": "sintel_sc_07",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Trung cảnh (từ thắt lưng trở lên)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 4,
+        "lens": "35mm CinemaScope"
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_40",
+          "type": "action",
+          "text": "Phía sau nàng, chú rồng con rên khe khẽ, rụt rè bước ra khỏi bóng tối, ngước đôi mắt ngây thơ dõi theo nàng."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_40",
+          "type": "image",
+          "name": "Cảnh phim Sintel #40",
+          "src": "/assets/sintel/shot_40.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_41",
+      "sceneId": "sintel_sc_07",
+      "background": "#0D0D10",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Toàn cảnh rộng (thấy rõ cả không gian lớn)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Kéo máy lùi xa nhân vật",
+        "duration": 6,
+        "lens": "35mm CinemaScope",
+        "notes": "Chuyển cảnh: MỜ DẦN HẾT.",
+        "transitionOut": {
+          "type": "fade-black",
+          "durationSec": 0.8
+        }
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_41",
+          "type": "action",
+          "text": "Chậm rãi, tan nát và tiều tụy, Sintel đứng dậy loạng choạng bước ra khỏi hang động hướng về ánh mặt trời chói chang — chẳng hay biết đứa con của Scales đang lặng lẽ bước theo từng dấu chân của nàng."
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_img_41",
+          "type": "image",
+          "name": "Cảnh phim Sintel #41",
+          "src": "/assets/sintel/shot_41.jpg",
+          "objectFit": "cover",
+          "isBackground": true,
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 820,
+          "rotation": 0,
+          "locked": true
+        }
+      ]
+    },
+    {
+      "id": "sintel_shot_42_credits",
+      "sceneId": "sintel_sc_08_credits",
+      "background": "#121214",
+      "updatedAt": 1797564757334,
+      "properties": {
+        "shotSize": "Toàn cảnh rộng (thấy rõ cả không gian lớn)",
+        "cameraAngle": "Ngang tầm mắt",
+        "movement": "Máy đứng yên",
+        "duration": 6,
+        "lens": "End Credits",
+        "notes": "Trang kết nguồn phim gốc Sintel và lời cảm ơn tri ân các tác giả Blender Foundation."
+      },
+      "scriptLines": [
+        {
+          "id": "sintel_ln_42_tribute",
+          "type": "action",
+          "text": "Xin trân trọng cảm ơn và tri ân sâu sắc đạo diễn Colin Levy, nhà sản xuất Ton Roosendaal, biên kịch Esther Wouda, tác giả cốt truyện Martin Lodewijk cùng toàn thể đội ngũ nghệ sĩ Blender Foundation (Dự án phim mở Durian — Sintel, 2010) đã sáng tạo và chia sẻ miễn phí bộ phim này theo giấy phép Creative Commons CC BY 3.0."
+        },
+        {
+          "id": "sintel_ln_42_link",
+          "type": "caption",
+          "text": "Xem phim gốc Sintel (2010): https://video.blender.org/w/2PcJe5aZqozRvH7MJ8BTmC"
+        }
+      ],
+      "elements": [
+        {
+          "id": "sintel_cred_frame",
+          "type": "shape",
+          "name": "Khung viền tri ân",
+          "shape": "rect",
+          "strokeColor": "#363644",
+          "fillColor": "#16161B",
+          "strokeWidth": 3,
+          "x": 72,
+          "y": 54,
+          "width": 1776,
+          "height": 712,
+          "rotation": 0,
+          "locked": true
+        },
+        {
+          "id": "sintel_cred_eyebrow",
+          "type": "text",
+          "name": "Tiêu đề phần kết",
+          "text": "PHẦN KẾT · NGUỒN PHIM & LỜI TRI ÂN TÁC GIẢ",
+          "fontSize": 22,
+          "color": "#9CA3AF",
+          "align": "center",
+          "bold": true,
+          "x": 160,
+          "y": 94,
+          "width": 1600,
+          "height": 48,
+          "rotation": 0
+        },
+        {
+          "id": "sintel_cred_title",
+          "type": "text",
+          "name": "Tên tác phẩm",
+          "text": "SINTEL — BLENDER OPEN MOVIE (2010)",
+          "fontSize": 54,
+          "color": "#FFFFFF",
+          "align": "center",
+          "bold": true,
+          "x": 160,
+          "y": 158,
+          "width": 1600,
+          "height": 92,
+          "rotation": 0
+        },
+        {
+          "id": "sintel_cred_rule",
+          "type": "shape",
+          "name": "Đường phân cách",
+          "shape": "line",
+          "strokeColor": "#FFFFFF",
+          "fillColor": "transparent",
+          "strokeWidth": 2,
+          "x": 680,
+          "y": 268,
+          "width": 560,
+          "height": 16,
+          "rotation": 0
+        },
+        {
+          "id": "sintel_cred_authors",
+          "type": "text",
+          "name": "Tác giả & Đơn vị sản xuất",
+          "text": "Đạo diễn: Colin Levy · Sản xuất: Ton Roosendaal · Biên kịch: Esther Wouda (Truyện: Martin Lodewijk)\nBlender Foundation (Project Durian) · Giấy phép Creative Commons CC BY 3.0",
+          "fontSize": 26,
+          "color": "#E5E7EB",
+          "align": "center",
+          "x": 140,
+          "y": 302,
+          "width": 1640,
+          "height": 108,
+          "rotation": 0
+        },
+        {
+          "id": "sintel_cred_thanks",
+          "type": "text",
+          "name": "Lời cảm ơn tri ân",
+          "text": "Xin trân trọng cảm ơn và tri ân các tác giả cùng đội ngũ nghệ sĩ Blender Foundation đã sáng tạo và chia sẻ miễn phí kiệt tác này cho cộng đồng làm phim và học tập toàn cầu.",
+          "fontSize": 26,
+          "color": "#D1D5DB",
+          "align": "center",
+          "italic": true,
+          "x": 180,
+          "y": 434,
+          "width": 1560,
+          "height": 150,
+          "rotation": 0
+        },
+        {
+          "id": "sintel_cred_url",
+          "type": "text",
+          "name": "Liên kết phim gốc",
+          "text": "Xem phim gốc: https://video.blender.org/w/2PcJe5aZqozRvH7MJ8BTmC",
+          "fontSize": 26,
+          "color": "#93C5FD",
+          "align": "center",
+          "bold": true,
+          "x": 140,
+          "y": 626,
+          "width": 1640,
+          "height": 76,
+          "rotation": 0
+        }
+      ]
+    }
+  ],
+  "bibleEntries": [
+    {
+      "id": "sintel_bible_1",
+      "kind": "character",
+      "name": "SINTEL",
+      "role": "Nữ chiến binh trẻ",
+      "description": "Kiên cường, cô độc, dành nhiều năm lưu lạc để tìm lại chú rồng Scales.",
+      "characterId": "adult-female"
+    },
+    {
+      "id": "sintel_bible_2",
+      "kind": "character",
+      "name": "PHÁP SƯ",
+      "role": "Người gác cổng vùng đất rồng",
+      "description": "Hiểu quy luật thời gian và dẫn dắt Sintel nhìn lại hành trình của chính mình.",
+      "characterId": "adult-male"
+    },
+    {
+      "id": "sintel_bible_3",
+      "kind": "character",
+      "name": "SCALES",
+      "role": "Chú rồng đồng hành",
+      "description": "Được Sintel cứu khi còn nhỏ ở thành phố đổ nát với vết thương đặc trưng ở cánh.",
+      "characterId": "kid-male"
+    },
+    {
+      "id": "sintel_bible_4",
+      "kind": "location",
+      "name": "Vùng đất của Những Người Gác Cổng",
+      "role": "Bối cảnh",
+      "description": "Miền núi tuyết khắc nghiệt dẫn tới hang ổ của loài rồng cổ đại. Chỉ những lữ khách mang theo quyết tâm sinh tử mới đặt chân tới được đây."
+    },
+    {
+      "id": "sintel_bible_5",
+      "kind": "prop",
+      "name": "Blender Foundation — Dự án Phim Mở Durian",
+      "role": "Nguồn phim & Tri ân tác giả (CC BY 3.0)",
+      "description": "Xin trân trọng cảm ơn và tri ân sâu sắc đạo diễn Colin Levy, nhà sản xuất Ton Roosendaal, biên kịch Esther Wouda, tác giả cốt truyện Martin Lodewijk cùng toàn thể đội ngũ nghệ sĩ Blender Foundation (Dự án phim mở Durian — Sintel, 2010) đã sáng tạo và chia sẻ miễn phí bộ phim này theo giấy phép Creative Commons CC BY 3.0.\nXem phim gốc: https://video.blender.org/w/2PcJe5aZqozRvH7MJ8BTmC"
+    }
+  ],
+  "createdAt": 1797564757334,
+  "updatedAt": 1797564757334
+}

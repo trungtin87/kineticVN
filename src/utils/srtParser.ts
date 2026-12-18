@@ -931,6 +931,10 @@ function computeSpokenTextWeight(text: string): number {
   return 0.45 + wordSum * 0.16;
 }
 
+export function computeSpokenTextWeightPublic(text: string): number {
+  return computeSpokenTextWeight(text);
+}
+
 function buildSpeechActivityProfile(
   safeAudioDur: number,
   audioEnvelope?: Float32Array | null,
