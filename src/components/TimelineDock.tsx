@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useThoiGianMuot } from '../utils/khoThoiGian';
 import { Check, Combine, Crosshair, RefreshCw, Scissors, ZoomIn, ZoomOut } from 'lucide-react';
-import { SubtitleCue } from '../types/studio';
+import { ProjectTimingMode, SubtitleCue } from '../types/studio';
 import { formatTimecodeShort } from '../utils/srtParser';
 
 const DO_RONG_TOI_DA_PX = 16000; // giới hạn để canvas waveform không vượt giới hạn trình duyệt
@@ -25,6 +25,7 @@ interface TimelineDockProps {
   onSyncCuesWithAudio?: () => void;
   audioSyncNeedsSync?: boolean;
   justSyncedAudio?: boolean;
+  timingMode?: ProjectTimingMode;
   className?: string;
 }
 
@@ -42,6 +43,7 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
   onSyncCuesWithAudio,
   audioSyncNeedsSync = false,
   justSyncedAudio = false,
+  timingMode = 'auto_by_cues',
   className = '',
   khoaDuAn,
 }) => {
@@ -464,11 +466,15 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
               <button
                 type="button"
                 onClick={onSyncCuesWithAudio}
-                title="Đồng bộ toàn bộ chữ và timing khớp với tốc độ và độ dài Audio hiện tại"
+                title={
+                  timingMode === 'auto_by_cues'
+                    ? 'Cân lại thời lượng hiển thị từng câu theo tốc độ đọc trong Cài đặt Dự án'
+                    : 'Đồng bộ toàn bộ chữ và timing khớp với tốc độ và độ dài Audio hiện tại'
+                }
                 className={`px-2 py-1 rounded border flex items-center gap-1 cursor-pointer transition-colors ${
                   justSyncedAudio
                     ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
-                    : audioSyncNeedsSync
+                    : timingMode !== 'auto_by_cues' && audioSyncNeedsSync
                     ? 'bg-[#38BDF8]/18 hover:bg-[#38BDF8]/28 border-[#38BDF8]/60 text-[#E0F2FE]'
                     : 'bg-[#171A21] hover:bg-[#222735] border-white/10 text-[#E2E5EC]'
                 }`}
@@ -478,7 +484,15 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
                 ) : (
                   <RefreshCw className="w-3 h-3 text-[#38BDF8]" />
                 )}
-                <span>{justSyncedAudio ? 'Đã khớp Audio' : 'Đồng bộ chữ & Audio'}</span>
+                <span>
+                  {justSyncedAudio
+                    ? timingMode === 'auto_by_cues'
+                      ? 'Đã cân nhịp câu'
+                      : 'Đã khớp Audio'
+                    : timingMode === 'auto_by_cues'
+                    ? 'Cân nhịp các câu'
+                    : 'Đồng bộ chữ & Audio'}
+                </span>
               </button>
             )}
           </div>

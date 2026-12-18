@@ -12,12 +12,13 @@ import {
   RotateCcw,
   Scissors,
   Search,
+  Settings2,
   SlidersHorizontal,
   Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
-import { SubtitleCue } from '../types/studio';
+import { ProjectTimingMode, SubtitleCue } from '../types/studio';
 import { formatTimecodeShort, tokenizeCueText } from '../utils/srtParser';
 
 interface CueListPanelProps {
@@ -25,7 +26,11 @@ interface CueListPanelProps {
   selectedCueId: string | null;
   currentTimeSec: number;
   audioName: string | null;
+  hasCustomVoiceAudio?: boolean;
   audioDurationSec: number;
+  totalDurationSec?: number;
+  timingMode?: ProjectTimingMode;
+  onOpenProjectSettings?: () => void;
   voicePlaybackRate?: number;
   onChangeVoicePlaybackRate?: (rate: number, coalesceKey?: string) => void;
   onSyncCuesWithAudio?: () => void;
@@ -54,7 +59,11 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
   selectedCueId,
   currentTimeSec,
   audioName,
+  hasCustomVoiceAudio = false,
   audioDurationSec,
+  totalDurationSec,
+  timingMode = 'auto_by_cues',
+  onOpenProjectSettings,
   voicePlaybackRate = 1,
   onChangeVoicePlaybackRate,
   onSyncCuesWithAudio,
@@ -159,21 +168,54 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
           </label>
         </div>
 
-        <div className="flex items-center justify-between text-[11px] text-[#8E95A5] pt-0.5">
-          <span className="truncate max-w-[165px]" title={audioName || 'Nhạc mẫu tổng hợp'}>
-            {audioName || 'Audio mẫu (112 BPM)'}
+        <div className="flex items-center justify-between gap-2 text-[11px] text-[#8E95A5] pt-0.5">
+          <span
+            className="truncate max-w-[155px]"
+            title={
+              audioName ||
+              (timingMode === 'fit_voice_audio'
+                ? 'Nhạc mẫu tổng hợp 15.6s'
+                : 'Chưa tải Audio giọng nói — thời lượng tính theo từng câu')
+            }
+          >
+            {hasCustomVoiceAudio && audioName
+              ? audioName
+              : timingMode === 'fit_voice_audio'
+              ? 'Audio mẫu (112 BPM)'
+              : 'Không có Audio riêng'}
           </span>
-          <span className="font-mono-tabular shrink-0 flex items-center gap-1.5">
+          <span className="font-mono-tabular shrink-0 flex items-center gap-1.5 text-[#CBD5E1]">
             {Math.abs(voicePlaybackRate - 1) >= 0.005 && (
               <span className="px-1 py-px rounded bg-[#38BDF8]/18 text-[#7DD3FC] text-[10px] font-semibold">
                 {voicePlaybackRate.toFixed(2)}x
               </span>
             )}
             <span>
-              {cues.length} câu · {formatTimecodeShort(audioDurationSec)}
+              {cues.length} câu · {formatTimecodeShort(totalDurationSec ?? audioDurationSec)}
             </span>
           </span>
         </div>
+
+        {onOpenProjectSettings && (
+          <button
+            type="button"
+            onClick={onOpenProjectSettings}
+            title="Xem cách tính thời lượng video & tùy chỉnh cài đặt cho dự án này"
+            className="w-full px-2.5 py-1.5 rounded-md bg-[#171A21] hover:bg-[#1E232D] border border-white/8 flex items-center justify-between gap-2 text-[11px] text-[#CBD5E1] cursor-pointer transition-colors"
+          >
+            <span className="flex items-center gap-1.5 truncate">
+              <Settings2 className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+              <span className="truncate">
+                {timingMode === 'auto_by_cues'
+                  ? 'Thời lượng: Tự cân từ số & độ dài câu'
+                  : timingMode === 'fixed_seconds'
+                  ? `Thời lượng: Cố định ${formatTimecodeShort(totalDurationSec ?? audioDurationSec)}`
+                  : `Thời lượng: Khớp Audio (${formatTimecodeShort(audioDurationSec)})`}
+              </span>
+            </span>
+            <span className="text-[10px] text-[#FF8C66] font-semibold shrink-0">Cài đặt</span>
+          </button>
+        )}
 
         {onChangeVoicePlaybackRate && (
           <div className="flex items-center gap-2 pt-1 border-t border-white/6">
@@ -248,11 +290,15 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
           <button
             type="button"
             onClick={onSyncCuesWithAudio}
-            title="Tự động căn chỉnh toàn bộ thời gian hiển thị chữ khớp với nhịp và độ dài Audio hiện tại"
+            title={
+              timingMode === 'auto_by_cues'
+                ? 'Tính lại thời lượng từng câu dựa trên độ dài chữ và tốc độ đọc trong Cài đặt Dự án'
+                : 'Tự động căn chỉnh toàn bộ thời gian hiển thị chữ khớp với nhịp và độ dài Audio hiện tại'
+            }
             className={`w-full py-1.5 px-2.5 rounded-md border text-[11px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
               justSyncedAudio
                 ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
-                : audioSyncNeedsSync
+                : timingMode !== 'auto_by_cues' && audioSyncNeedsSync
                 ? 'bg-[#38BDF8]/15 hover:bg-[#38BDF8]/24 border-[#38BDF8]/55 text-[#E0F2FE]'
                 : 'bg-[#171A21] hover:bg-[#20242E] border-white/10 text-[#D5D9E2]'
             }`}
@@ -265,11 +311,15 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
               )}
               <span className="truncate">
                 {justSyncedAudio
-                  ? 'Đã đồng bộ chữ khớp Audio'
+                  ? timingMode === 'auto_by_cues'
+                    ? 'Đã cân lại nhịp từng câu'
+                    : 'Đã đồng bộ chữ khớp Audio'
+                  : timingMode === 'auto_by_cues'
+                  ? 'Cân lại nhịp từng câu'
                   : 'Đồng bộ chữ & âm thanh'}
               </span>
             </span>
-            {!justSyncedAudio && audioSyncNeedsSync && (
+            {!justSyncedAudio && timingMode !== 'auto_by_cues' && audioSyncNeedsSync && (
               <span className="text-[10px] font-mono-tabular px-1.5 py-px rounded bg-[#38BDF8]/20 text-[#7DD3FC] shrink-0">
                 {Math.abs(audioSyncDeltaSec) >= 0.1
                   ? `Lệch ${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`

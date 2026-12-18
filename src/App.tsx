@@ -9,6 +9,7 @@ import { InspectorPanel } from './components/InspectorPanel';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { OfflineModeModal } from './components/OfflineModeModal';
 import { PreviewStage } from './components/PreviewStage';
+import { ProjectSettingsModal } from './components/ProjectSettingsModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { StyleTemplatesModal } from './components/StyleTemplatesModal';
 import { TimelineDock } from './components/TimelineDock';
@@ -19,9 +20,11 @@ import { AiDirectorRequestOptions, AiDirectorResult } from './types/aiDirector';
 import {
   AspectRatioId,
   BackgroundConfig,
+  DEFAULT_DURATION_SETTINGS,
   EffectsConfig,
   MotionConfig,
   ProgressBarConfig,
+  ProjectDurationSettings,
   SoundscapeConfig,
   StudioProject,
   SubtitleCue,
@@ -62,6 +65,7 @@ import {
   mergeCues,
   parseSrt,
   parseWordTimestampsJson,
+  rebalanceExistingCuesByPace,
   scaleCuesByFactor,
   shiftCuesOffset,
   splitAllCuesIntoSingleWordCues,
@@ -168,6 +172,7 @@ export default function App() {
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [aiDirectorOpen, setAiDirectorOpen] = useState(false);
   const [offlineModalOpen, setOfflineModalOpen] = useState(false);
+  const [projectSettingsOpen, setProjectSettingsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showSafeGuides, setShowSafeGuides] = useState(true);
   const [justSyncedAudio, setJustSyncedAudio] = useState(false);
@@ -441,6 +446,22 @@ export default function App() {
     });
   }, [project.typography.fontFamily, project.cues]);
 
+  const hasCustomVoiceAudio = Boolean(audioName);
+  const durationSettings = useMemo<ProjectDurationSettings>(
+    () => ({
+      ...DEFAULT_DURATION_SETTINGS,
+      ...project.durationSettings,
+    }),
+    [project.durationSettings]
+  );
+
+  const isDemoAudioMutedBySettings =
+    !hasCustomVoiceAudio &&
+    durationSettings.timingMode !== 'fit_voice_audio' &&
+    durationSettings.muteDemoAudioOnCustomCues;
+
+  const isVoiceAudioActive = hasCustomVoiceAudio || !isDemoAudioMutedBySettings;
+
   const voicePlaybackRate = Math.max(
     0.5,
     Math.min(1.5, project.background.voicePlaybackRate ?? 1)
@@ -453,8 +474,18 @@ export default function App() {
 
   const totalDurationSec = useMemo(() => {
     const lastCue = project.cues.reduce((max, c) => Math.max(max, c.endSec), 0);
-    return Math.max(2, effectiveAudioDurationSec, lastCue + 0.5);
-  }, [effectiveAudioDurationSec, project.cues]);
+    if (durationSettings.timingMode === 'fixed_seconds') {
+      return Math.max(2, durationSettings.fixedDurationSec || 60);
+    }
+    if (durationSettings.timingMode === 'fit_voice_audio') {
+      return Math.max(
+        2,
+        effectiveAudioDurationSec,
+        lastCue + durationSettings.endPaddingSec
+      );
+    }
+    return Math.max(2, lastCue + durationSettings.endPaddingSec);
+  }, [durationSettings, effectiveAudioDurationSec, project.cues]);
 
   useEffect(() => {
     const el = audioElRef.current as
@@ -464,10 +495,14 @@ export default function App() {
         })
       | null;
     if (el) {
-      el.muted = isMuted;
-      el.volume = isMuted
+      const shouldMute = isMuted || !isVoiceAudioActive;
+      el.muted = shouldMute;
+      el.volume = shouldMute
         ? 0
         : Math.max(0, Math.min(1, project.background.voiceVolume));
+      if (!isVoiceAudioActive && !el.paused) {
+        el.pause();
+      }
       el.defaultPlaybackRate = voicePlaybackRate;
       if (Math.abs(el.playbackRate - voicePlaybackRate) > 0.001) {
         el.playbackRate = voicePlaybackRate;
@@ -476,7 +511,7 @@ export default function App() {
       el.webkitPreservesPitch = true;
       el.mozPreservesPitch = true;
     }
-  }, [isMuted, project.background.voiceVolume, voicePlaybackRate]);
+  }, [isMuted, isVoiceAudioActive, project.background.voiceVolume, voicePlaybackRate]);
 
   const computeBgLoopFrame = useCallback(
     (t: number) => {
@@ -794,7 +829,7 @@ export default function App() {
       khoThoiGian.dat(clamped);
       setCurrentTimeSec(clamped);
       lastUiTimePushRef.current = performance.now();
-      if (audioElRef.current && clamped < effectiveAudioDurationSec) {
+      if (audioElRef.current && isVoiceAudioActive && clamped < effectiveAudioDurationSec) {
         audioElRef.current.currentTime = Math.min(
           audioDurationSec,
           clamped * voicePlaybackRate
@@ -805,6 +840,7 @@ export default function App() {
     },
     [
       totalDurationSec,
+      isVoiceAudioActive,
       effectiveAudioDurationSec,
       audioDurationSec,
       voicePlaybackRate,
@@ -844,7 +880,7 @@ export default function App() {
           mozPreservesPitch?: boolean;
         })
       | null;
-    if (audio && startT < effectiveAudioDurationSec) {
+    if (audio && isVoiceAudioActive && startT < effectiveAudioDurationSec) {
       audio.playbackRate = voicePlaybackRate;
       audio.preservesPitch = true;
       audio.webkitPreservesPitch = true;
@@ -863,13 +899,19 @@ export default function App() {
       lastFrameTsRef.current = now;
 
       let next = khoThoiGian.lay() + dt;
-      if (audio && !audio.paused && !audio.ended && next < effectiveAudioDurationSec) {
+      if (
+        audio &&
+        isVoiceAudioActive &&
+        !audio.paused &&
+        !audio.ended &&
+        next < effectiveAudioDurationSec
+      ) {
         next = audio.currentTime / voicePlaybackRate;
       }
 
       if (next >= totalDurationSec) {
         if (isLooping) {
-          if (audio) {
+          if (audio && isVoiceAudioActive) {
             audio.playbackRate = voicePlaybackRate;
             audio.currentTime = 0;
             audio.play().catch(() => {});
@@ -908,6 +950,7 @@ export default function App() {
   }, [
     isPlaying,
     isLooping,
+    isVoiceAudioActive,
     totalDurationSec,
     effectiveAudioDurationSec,
     audioDurationSec,
@@ -918,12 +961,27 @@ export default function App() {
 
   // Keyboard shortcuts effect is mounted below after action handlers are defined.
 
+  const resolveTimingModeOnCueImport = useCallback(
+    (prev?: ProjectDurationSettings): ProjectDurationSettings => {
+      const merged = { ...DEFAULT_DURATION_SETTINGS, ...prev };
+      if (!hasCustomVoiceAudio && merged.timingMode === 'fit_voice_audio') {
+        return { ...merged, timingMode: 'auto_by_cues' };
+      }
+      return merged;
+    },
+    [hasCustomVoiceAudio]
+  );
+
   const handleUploadSrtFile = async (file: File) => {
     const text = await file.text();
     const tpl = resolveEmphasisTemplate(sharedEmphasisPreset, project.typography);
     const parsed = parseSrt(text, tpl);
     if (parsed.length > 0) {
-      setProject((p) => ({ ...p, cues: parsed }));
+      setProject((p) => ({
+        ...p,
+        cues: parsed,
+        durationSettings: resolveTimingModeOnCueImport(p.durationSettings),
+      }));
       setSelectedCueId(parsed[0].id);
       seekTo(parsed[0].startSec + 0.05);
     }
@@ -933,7 +991,11 @@ export default function App() {
     const tpl = resolveEmphasisTemplate(sharedEmphasisPreset, project.typography);
     const parsed = parseSrt(srtText, tpl);
     if (parsed.length > 0) {
-      setProject((p) => ({ ...p, cues: parsed }));
+      setProject((p) => ({
+        ...p,
+        cues: parsed,
+        durationSettings: resolveTimingModeOnCueImport(p.durationSettings),
+      }));
       setSelectedCueId(parsed[0].id);
       seekTo(parsed[0].startSec + 0.05);
     }
@@ -941,7 +1003,11 @@ export default function App() {
 
   const handleImportCues = (parsed: SubtitleCue[]) => {
     if (parsed.length > 0) {
-      setProject((p) => ({ ...p, cues: parsed }));
+      setProject((p) => ({
+        ...p,
+        cues: parsed,
+        durationSettings: resolveTimingModeOnCueImport(p.durationSettings),
+      }));
       setSelectedCueId(parsed[0].id);
       seekTo(parsed[0].startSec + 0.05);
     }
@@ -961,7 +1027,11 @@ export default function App() {
     }
     const parsed = parseWordTimestampsJson(jsonText);
     if (parsed.length > 0) {
-      setProject((p) => ({ ...p, cues: parsed }));
+      setProject((p) => ({
+        ...p,
+        cues: parsed,
+        durationSettings: resolveTimingModeOnCueImport(p.durationSettings),
+      }));
       setSelectedCueId(parsed[0].id);
       seekTo(parsed[0].startSec + 0.05);
     }
@@ -977,6 +1047,7 @@ export default function App() {
       name: syncProjectMeta && result.summary.title ? result.summary.title : p.name,
       aspectRatio: syncProjectMeta ? result.summary.recommendedAspectRatio : p.aspectRatio,
       cues: result.cues,
+      durationSettings: resolveTimingModeOnCueImport(p.durationSettings),
     }));
     setSelectedCueId(result.cues[0].id);
     seekTo(result.cues[0].startSec + 0.05);
@@ -986,6 +1057,14 @@ export default function App() {
     setIsPlaying(false);
     ensurePersistOnce();
     loadAudioBlob(file, file.name);
+    setProject((p) => ({
+      ...p,
+      durationSettings: {
+        ...DEFAULT_DURATION_SETTINGS,
+        ...p.durationSettings,
+        timingMode: 'fit_voice_audio',
+      },
+    }));
   };
 
   const handleUploadBgVideo = (file: File) => {
@@ -1229,27 +1308,34 @@ export default function App() {
     [setProject, voicePlaybackRate, audioDurationSec]
   );
 
-  const audioSyncInfo = useMemo(
-    () => getAudioCueSyncInfo(project.cues, effectiveAudioDurationSec),
-    [project.cues, effectiveAudioDurationSec]
-  );
+  const audioSyncInfo = useMemo(() => {
+    if (durationSettings.timingMode === 'auto_by_cues') {
+      const info = getAudioCueSyncInfo(project.cues, totalDurationSec);
+      return { ...info, needsSync: info.hasOverlaps, deltaSec: 0 };
+    }
+    const targetDur =
+      durationSettings.timingMode === 'fixed_seconds'
+        ? Math.max(2, durationSettings.fixedDurationSec || 60)
+        : effectiveAudioDurationSec;
+    return getAudioCueSyncInfo(project.cues, targetDur);
+  }, [project.cues, durationSettings, totalDurationSec, effectiveAudioDurationSec]);
 
   const handleSyncCuesWithAudio = useCallback(() => {
     if (project.cues.length === 0) return;
-    const synced = syncCuesWithAudio(
-      project.cues,
-      effectiveAudioDurationSec,
-      audioEnvelope,
-      voicePlaybackRate
-    );
+    const synced =
+      durationSettings.timingMode === 'auto_by_cues'
+        ? rebalanceExistingCuesByPace(project.cues, durationSettings, voicePlaybackRate)
+        : syncCuesWithAudio(
+            project.cues,
+            durationSettings.timingMode === 'fixed_seconds'
+              ? Math.max(2, durationSettings.fixedDurationSec || 60)
+              : effectiveAudioDurationSec,
+            audioEnvelope,
+            voicePlaybackRate
+          );
     setProject((p) => ({
       ...p,
-      cues: syncCuesWithAudio(
-        p.cues,
-        effectiveAudioDurationSec,
-        audioEnvelope,
-        voicePlaybackRate
-      ),
+      cues: synced,
     }));
     const targetCue =
       (selectedCueId && synced.find((c) => c.id === selectedCueId)) || synced[0] || null;
@@ -1265,6 +1351,7 @@ export default function App() {
     }, 2400);
   }, [
     project.cues,
+    durationSettings,
     effectiveAudioDurationSec,
     audioEnvelope,
     voicePlaybackRate,
@@ -1272,6 +1359,40 @@ export default function App() {
     selectedCueId,
     seekTo,
   ]);
+
+  const handleSaveProjectSettings = useCallback(
+    (nextSettings: ProjectDurationSettings) => {
+      setProject((p) => ({
+        ...p,
+        durationSettings: nextSettings,
+      }));
+    },
+    [setProject]
+  );
+
+  const handleSaveAndRebalanceProjectSettings = useCallback(
+    (nextSettings: ProjectDurationSettings) => {
+      setProject((p) => {
+        const nextCues =
+          nextSettings.timingMode === 'auto_by_cues'
+            ? rebalanceExistingCuesByPace(p.cues, nextSettings, voicePlaybackRate)
+            : syncCuesWithAudio(
+                p.cues,
+                nextSettings.timingMode === 'fixed_seconds'
+                  ? Math.max(2, nextSettings.fixedDurationSec || 60)
+                  : effectiveAudioDurationSec,
+                audioEnvelope,
+                voicePlaybackRate
+              );
+        return {
+          ...p,
+          durationSettings: nextSettings,
+          cues: nextCues,
+        };
+      });
+    },
+    [setProject, voicePlaybackRate, effectiveAudioDurationSec, audioEnvelope]
+  );
 
   const handleShiftCuesOffset = useCallback(
     (deltaSec: number) => {
@@ -1719,8 +1840,10 @@ export default function App() {
   }, [project.cues, selectedCueId]);
 
   const tinhNangLuongAmThanh = useCallback(
-    (t: number) => sampleAudioEnergy(audioEnvelope, t * voicePlaybackRate) + fontsTick * 0,
-    [audioEnvelope, voicePlaybackRate, fontsTick]
+    (t: number) =>
+      (isVoiceAudioActive ? sampleAudioEnergy(audioEnvelope, t * voicePlaybackRate) : 0) +
+      fontsTick * 0,
+    [isVoiceAudioActive, audioEnvelope, voicePlaybackRate, fontsTick]
   );
 
   const handleChangeSharedEmphasisPreset = useCallback(
@@ -1821,6 +1944,9 @@ export default function App() {
         if (shortcutsOpen) {
           e.preventDefault();
           setShortcutsOpen(false);
+        } else if (projectSettingsOpen) {
+          e.preventDefault();
+          setProjectSettingsOpen(false);
         } else if (offlineModalOpen) {
           e.preventDefault();
           setOfflineModalOpen(false);
@@ -1868,7 +1994,14 @@ export default function App() {
 
       if (e.key === '?' || e.key === 'F1') {
         e.preventDefault();
-        if (!importOpen && !exportOpen && !templatesOpen && !aiDirectorOpen && !offlineModalOpen) {
+        if (
+          !importOpen &&
+          !exportOpen &&
+          !templatesOpen &&
+          !aiDirectorOpen &&
+          !offlineModalOpen &&
+          !projectSettingsOpen
+        ) {
           setShortcutsOpen((prev) => !prev);
         }
         return;
@@ -1880,7 +2013,8 @@ export default function App() {
         shortcutsOpen ||
         templatesOpen ||
         aiDirectorOpen ||
-        offlineModalOpen
+        offlineModalOpen ||
+        projectSettingsOpen
       )
         return;
 
@@ -2025,6 +2159,7 @@ export default function App() {
           setAiDirectorOpen(true);
         }}
         onResetDemo={handleResetDemo}
+        onOpenProjectSettings={() => setProjectSettingsOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onOpenOfflineMode={() => setOfflineModalOpen(true)}
         onOpenExport={() => {
@@ -2053,7 +2188,11 @@ export default function App() {
           selectedCueId={selectedCueId}
           currentTimeSec={currentTimeSec}
           audioName={audioName}
+          hasCustomVoiceAudio={hasCustomVoiceAudio}
           audioDurationSec={effectiveAudioDurationSec}
+          totalDurationSec={totalDurationSec}
+          timingMode={durationSettings.timingMode}
+          onOpenProjectSettings={() => setProjectSettingsOpen(true)}
           voicePlaybackRate={voicePlaybackRate}
           onChangeVoicePlaybackRate={handleVoicePlaybackRateChange}
           onSyncCuesWithAudio={handleSyncCuesWithAudio}
@@ -2190,6 +2329,7 @@ export default function App() {
           audioSyncNeedsSync={audioSyncInfo.needsSync}
           audioSyncDeltaSec={audioSyncInfo.deltaSec}
           justSyncedAudio={justSyncedAudio}
+          timingMode={durationSettings.timingMode}
           onUpdateTypography={(patch: Partial<TypographyConfig>, coalesceKey?: string) => {
             const key = autoCoalesceKey('typo', patch as Record<string, unknown>, coalesceKey);
             setProject(
@@ -2295,8 +2435,8 @@ export default function App() {
               cues={project.cues}
               selectedCueId={selectedCueId}
               totalDurationSec={totalDurationSec}
-              audioDurationSec={effectiveAudioDurationSec}
-              waveformPeaks={waveformPeaks}
+              audioDurationSec={isVoiceAudioActive ? effectiveAudioDurationSec : totalDurationSec}
+              waveformPeaks={isVoiceAudioActive ? waveformPeaks : null}
               onSeek={(t) => {
                 setIsPlaying(false);
                 seekTo(t);
@@ -2313,6 +2453,7 @@ export default function App() {
               onSyncCuesWithAudio={handleSyncCuesWithAudio}
               audioSyncNeedsSync={audioSyncInfo.needsSync}
               justSyncedAudio={justSyncedAudio}
+              timingMode={durationSettings.timingMode}
               className="flex-1 h-auto"
             />
           </div>
@@ -2333,8 +2474,8 @@ export default function App() {
         cues={project.cues}
         selectedCueId={selectedCueId}
         totalDurationSec={totalDurationSec}
-        audioDurationSec={effectiveAudioDurationSec}
-        waveformPeaks={waveformPeaks}
+        audioDurationSec={isVoiceAudioActive ? effectiveAudioDurationSec : totalDurationSec}
+        waveformPeaks={isVoiceAudioActive ? waveformPeaks : null}
         onSeek={(t) => {
           setIsPlaying(false);
           seekTo(t);
@@ -2351,6 +2492,7 @@ export default function App() {
         onSyncCuesWithAudio={handleSyncCuesWithAudio}
         audioSyncNeedsSync={audioSyncInfo.needsSync}
         justSyncedAudio={justSyncedAudio}
+        timingMode={durationSettings.timingMode}
         className="hidden lg:flex"
       />
 
@@ -2411,11 +2553,14 @@ export default function App() {
           isOpen={importOpen}
           cues={project.cues}
           audioName={audioName}
+          hasCustomVoiceAudio={hasCustomVoiceAudio}
           audioDurationSec={effectiveAudioDurationSec}
           voicePlaybackRate={voicePlaybackRate}
-          audioEnvelope={audioEnvelope}
+          audioEnvelope={isVoiceAudioActive ? audioEnvelope : null}
+          durationSettings={durationSettings}
           emphasisTemplate={resolveEmphasisTemplate(sharedEmphasisPreset, project.typography)}
           onClose={() => setImportOpen(false)}
+          onOpenProjectSettings={() => setProjectSettingsOpen(true)}
           onImportCues={handleImportCues}
           onImportSrtText={handleImportSrtText}
           onImportWordJson={handleImportWordJson}
@@ -2428,11 +2573,13 @@ export default function App() {
         <ExportModal
           isOpen={exportOpen}
           project={project}
-          audioFile={audioBlob}
+          audioFile={isVoiceAudioActive ? audioBlob : null}
           bgVideoFile={bgVideoFile}
           bgAudioFile={bgAudioFile}
           totalDurationSec={totalDurationSec}
-          audioEnvelope={audioEnvelope}
+          audioEnvelope={isVoiceAudioActive ? audioEnvelope : null}
+          hasCustomVoiceAudio={hasCustomVoiceAudio}
+          timingMode={durationSettings.timingMode}
           onClose={() => setExportOpen(false)}
         />
       )}
@@ -2458,6 +2605,20 @@ export default function App() {
         onUploadAudio={handleUploadAudioFile}
         onUploadSrtFile={handleUploadSrtFile}
         onApplyResult={handleApplyAiDirection}
+      />
+
+      <ProjectSettingsModal
+        isOpen={projectSettingsOpen}
+        projectName={project.name}
+        cues={project.cues}
+        settings={durationSettings}
+        hasCustomVoiceAudio={hasCustomVoiceAudio}
+        audioName={audioName}
+        effectiveAudioDurationSec={effectiveAudioDurationSec}
+        voicePlaybackRate={voicePlaybackRate}
+        onSave={handleSaveProjectSettings}
+        onSaveAndRebalance={handleSaveAndRebalanceProjectSettings}
+        onClose={() => setProjectSettingsOpen(false)}
       />
 
       <OfflineModeModal

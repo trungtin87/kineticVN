@@ -42,6 +42,7 @@ import {
   EmphasisStyle,
   MotionConfig,
   ProgressBarConfig,
+  ProjectTimingMode,
   SoundscapeConfig,
   SubtitleCue,
   TextAlignMode,
@@ -128,6 +129,7 @@ interface InspectorPanelProps {
   audioSyncNeedsSync?: boolean;
   audioSyncDeltaSec?: number;
   justSyncedAudio?: boolean;
+  timingMode?: ProjectTimingMode;
   onUpdateTypography: (patch: Partial<TypographyConfig>, coalesceKey?: string) => void;
   onUpdateMotion: (patch: Partial<MotionConfig>, coalesceKey?: string) => void;
   onUpdateBackground: (patch: Partial<BackgroundConfig>, coalesceKey?: string) => void;
@@ -214,6 +216,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   audioSyncNeedsSync = false,
   audioSyncDeltaSec = 0,
   justSyncedAudio = false,
+  timingMode = 'auto_by_cues',
   onUpdateTypography,
   onUpdateMotion,
   onUpdateBackground,
@@ -984,11 +987,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     <button
                       type="button"
                       onClick={onSyncCuesWithAudio}
-                      title="Căn chỉnh lại thời gian hiển thị của toàn bộ các câu cho khớp với tốc độ và độ dài Audio hiện tại"
+                      title={
+                        timingMode === 'auto_by_cues'
+                          ? 'Tính lại thời lượng từng câu dựa trên độ dài chữ & tốc độ đọc trong Cài đặt Dự án'
+                          : 'Căn chỉnh lại thời gian hiển thị của toàn bộ các câu cho khớp với tốc độ và độ dài Audio hiện tại'
+                      }
                       className={`w-full py-1.5 px-2.5 rounded-md border text-[11px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                         justSyncedAudio
                           ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
-                          : audioSyncNeedsSync
+                          : timingMode !== 'auto_by_cues' && audioSyncNeedsSync
                           ? 'bg-[#38BDF8]/15 hover:bg-[#38BDF8]/24 border-[#38BDF8]/55 text-[#E0F2FE]'
                           : 'bg-[#171A21] hover:bg-[#20242E] border-white/10 text-[#D5D9E2]'
                       }`}
@@ -1001,11 +1008,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                         )}
                         <span className="truncate">
                           {justSyncedAudio
-                            ? 'Đã đồng bộ chữ khớp Audio'
+                            ? timingMode === 'auto_by_cues'
+                              ? 'Đã cân lại nhịp từng câu'
+                              : 'Đã đồng bộ chữ khớp Audio'
+                            : timingMode === 'auto_by_cues'
+                            ? 'Cân lại nhịp từng câu'
                             : 'Đồng bộ chữ & âm thanh cho khớp'}
                         </span>
                       </span>
-                      {!justSyncedAudio && audioSyncNeedsSync && (
+                      {!justSyncedAudio && timingMode !== 'auto_by_cues' && audioSyncNeedsSync && (
                         <span className="text-[10px] font-mono-tabular px-1.5 py-px rounded bg-[#38BDF8]/20 text-[#7DD3FC] shrink-0">
                           {Math.abs(audioSyncDeltaSec) >= 0.1
                             ? `Lệch ${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`
@@ -2617,11 +2628,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 <button
                   type="button"
                   onClick={onSyncCuesWithAudio}
-                  title="Tự động cân chỉnh lại toàn bộ thời gian hiển thị chữ cho khớp với tốc độ âm thanh và vùng giọng nói thực tế"
+                  title={
+                    timingMode === 'auto_by_cues'
+                      ? 'Tính lại thời lượng từng câu dựa trên độ dài chữ & tốc độ đọc trong Cài đặt Dự án'
+                      : 'Tự động cân chỉnh lại toàn bộ thời gian hiển thị chữ cho khớp với tốc độ âm thanh và vùng giọng nói thực tế'
+                  }
                   className={`w-full py-2 px-3 rounded-md border text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                     justSyncedAudio
                       ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
-                      : audioSyncNeedsSync
+                      : timingMode !== 'auto_by_cues' && audioSyncNeedsSync
                       ? 'bg-[#38BDF8]/18 hover:bg-[#38BDF8]/28 border-[#38BDF8]/65 text-white'
                       : 'bg-[#171A21] hover:bg-[#20242E] border-white/12 text-[#E2E5EC]'
                   }`}
@@ -2634,11 +2649,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     )}
                     <span className="truncate">
                       {justSyncedAudio
-                        ? 'Đã đồng bộ chữ khớp Audio'
+                        ? timingMode === 'auto_by_cues'
+                          ? 'Đã cân lại nhịp từng câu'
+                          : 'Đã đồng bộ chữ khớp Audio'
+                        : timingMode === 'auto_by_cues'
+                        ? 'Cân lại nhịp từng câu'
                         : 'Đồng bộ chữ & âm thanh cho khớp'}
                     </span>
                   </span>
-                  {!justSyncedAudio && audioSyncNeedsSync && (
+                  {!justSyncedAudio && timingMode !== 'auto_by_cues' && audioSyncNeedsSync && (
                     <span className="text-[10px] font-mono-tabular px-1.5 py-0.5 rounded bg-[#38BDF8]/25 text-[#BAE6FD] shrink-0">
                       {Math.abs(audioSyncDeltaSec) >= 0.1
                         ? `Lệch ${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`

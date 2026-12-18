@@ -1,4 +1,4 @@
-import { StudioProject } from '../types/studio';
+import { DEFAULT_DURATION_SETTINGS, StudioProject } from '../types/studio';
 
 export const DEMO_SRT_CONTENT = `1
 00:00:00,250 --> 00:00:02,600
@@ -144,6 +144,10 @@ export function createDefaultProject(): StudioProject {
       cameraFloat: false,
       textCardOpacity: 0,
       textCardColor: '#0B0C0F',
+    },
+    durationSettings: {
+      ...DEFAULT_DURATION_SETTINGS,
+      timingMode: 'fit_voice_audio',
     },
   };
 }

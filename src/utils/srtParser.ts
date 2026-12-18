@@ -1,4 +1,10 @@
-import { SubtitleCue, WordStyleOverride, WordTiming } from '../types/studio';
+import {
+  DEFAULT_DURATION_SETTINGS,
+  ProjectDurationSettings,
+  SubtitleCue,
+  WordStyleOverride,
+  WordTiming,
+} from '../types/studio';
 
 function parseSrtTimestamp(ts: string): number {
   const cleaned = ts.trim().replace(',', '.');
@@ -1232,6 +1238,125 @@ export function buildTimedCuesFromScript(
       endSec,
       text: item.cleanedLine,
       wordStyles,
+      wordTimings,
+    };
+  });
+}
+
+function computeReadingPaceCueDurationSec(
+  text: string,
+  settings: ProjectDurationSettings,
+  voicePlaybackRate = 1
+): number {
+  const cleanText = text.replace(/\n+/g, ' ').trim();
+  const charCount = cleanText.replace(/\s+/g, ' ').length;
+  const pauseCount = cleanText.match(/[,.!?;:…]/g)?.length ?? 0;
+  const cps = Math.max(
+    4,
+    Math.min(30, settings.readingCharsPerSec || DEFAULT_DURATION_SETTINGS.readingCharsPerSec)
+  );
+  const minDur = Math.max(
+    0.3,
+    Math.min(10, settings.minCueDurationSec ?? DEFAULT_DURATION_SETTINGS.minCueDurationSec)
+  );
+  const rate = Math.max(
+    0.5,
+    Math.min(1.5, Number.isFinite(voicePlaybackRate) ? voicePlaybackRate : 1)
+  );
+  const natural = Math.max(minDur, Math.min(14, charCount / cps + pauseCount * 0.22 + 0.35));
+  return Number((natural / rate).toFixed(2));
+}
+
+/**
+ * Builds timed cues from plain-text lines (1 Enter = 1 cue) based strictly on each sentence's
+ * natural reading length & configured reading pace — NEVER squashing cues into an unrelated demo WAV.
+ */
+export function buildTimedCuesFromReadingPace(
+  scriptText: string,
+  settings: ProjectDurationSettings = DEFAULT_DURATION_SETTINGS,
+  emphasisTemplate?: WordStyleOverride,
+  voicePlaybackRate = 1
+): SubtitleCue[] {
+  const rawLines = scriptText
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  if (rawLines.length === 0) return [];
+
+  const gapSec = Math.max(
+    0,
+    Math.min(2, settings.gapBetweenCuesSec ?? DEFAULT_DURATION_SETTINGS.gapBetweenCuesSec)
+  );
+  const now = Date.now();
+  let cursorSec = 0.15;
+
+  return rawLines.map((line, idx) => {
+    const { cleanedLine, emphasizedIndices } = parseLineInlineEmphasis(line, emphasisTemplate);
+    const finalLine = cleanedLine || line;
+    const dur = computeReadingPaceCueDurationSec(finalLine, settings, voicePlaybackRate);
+    const startSec = Number(cursorSec.toFixed(2));
+    const endSec = Number((startSec + dur).toFixed(2));
+    cursorSec = endSec + gapSec;
+
+    const wordStyles: Record<number, WordStyleOverride> = {};
+    for (const wIdx of emphasizedIndices) {
+      wordStyles[wIdx] = {
+        ...(emphasisTemplate || {}),
+        emphasized: true,
+      };
+    }
+
+    const wordTimings = buildAlignedWordTimingsForSpan(finalLine, startSec, endSec, null);
+
+    return {
+      id: `cue-pace-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      index: idx + 1,
+      startSec,
+      endSec,
+      text: finalLine,
+      wordStyles,
+      wordTimings,
+    };
+  });
+}
+
+/**
+ * Rebalances existing SubtitleCue[] sequentially using each cue's reading length and
+ * ProjectDurationSettings while preserving all cue IDs, edited text, wordStyles, and custom overrides.
+ */
+export function rebalanceExistingCuesByPace(
+  cues: SubtitleCue[],
+  settings: ProjectDurationSettings = DEFAULT_DURATION_SETTINGS,
+  voicePlaybackRate = 1
+): SubtitleCue[] {
+  if (cues.length === 0) return cues;
+
+  const gapSec = Math.max(
+    0,
+    Math.min(2, settings.gapBetweenCuesSec ?? DEFAULT_DURATION_SETTINGS.gapBetweenCuesSec)
+  );
+  let cursorSec = Math.max(0.05, Math.min(2.0, cues[0]?.startSec ?? 0.15));
+
+  return cues.map((cue, idx) => {
+    const dur = computeReadingPaceCueDurationSec(cue.text, settings, voicePlaybackRate);
+    const startSec = Number(cursorSec.toFixed(2));
+    const endSec = Number((startSec + dur).toFixed(2));
+    cursorSec = endSec + gapSec;
+
+    const { flatWords } = tokenizeCueText(cue.text);
+    const wordTimings =
+      flatWords.length >= 2
+        ? buildAlignedWordTimingsForSpan(cue.text, startSec, endSec, null)
+        : null;
+
+    return {
+      ...cue,
+      index: idx + 1,
+      startSec,
+      endSec,
       wordTimings,
     };
   });

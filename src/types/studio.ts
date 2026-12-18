@@ -246,6 +246,31 @@ export interface SoundscapeConfig {
   layers: Record<string, number>;
 }
 
+export type ProjectTimingMode =
+  | 'auto_by_cues'
+  | 'fit_voice_audio'
+  | 'fixed_seconds';
+
+export interface ProjectDurationSettings {
+  timingMode: ProjectTimingMode;
+  readingCharsPerSec: number; // 6..24 characters/sec for natural reading duration
+  minCueDurationSec: number; // 0.6..6.0 minimum duration per cue
+  gapBetweenCuesSec: number; // 0..1.0 gap between consecutive cues
+  endPaddingSec: number; // 0..5.0 trailing tail after last cue
+  fixedDurationSec: number; // 2..3600 fixed total seconds when timingMode === 'fixed_seconds'
+  muteDemoAudioOnCustomCues: boolean; // mute 15.6s demo WAV when user hasn't uploaded own voice audio
+}
+
+export const DEFAULT_DURATION_SETTINGS: ProjectDurationSettings = {
+  timingMode: 'auto_by_cues',
+  readingCharsPerSec: 12,
+  minCueDurationSec: 1.8,
+  gapBetweenCuesSec: 0.08,
+  endPaddingSec: 0.5,
+  fixedDurationSec: 60,
+  muteDemoAudioOnCustomCues: true,
+};
+
 export interface StudioProject {
   name: string;
   aspectRatio: AspectRatioId;
@@ -257,6 +282,7 @@ export interface StudioProject {
   watermark?: WatermarkConfig;
   progressBar?: ProgressBarConfig;
   soundscape?: SoundscapeConfig;
+  durationSettings?: ProjectDurationSettings;
 }
 
 export type ExportFormat = 'mp4' | 'prores4444';

@@ -19,8 +19,14 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { SubtitleCue, WordStyleOverride } from '../types/studio';
 import {
+  DEFAULT_DURATION_SETTINGS,
+  ProjectDurationSettings,
+  SubtitleCue,
+  WordStyleOverride,
+} from '../types/studio';
+import {
+  buildTimedCuesFromReadingPace,
   buildTimedCuesFromScript,
   cuesToScriptText,
   exportSrt,
@@ -51,11 +57,14 @@ interface ImportSrtModalProps {
   isOpen: boolean;
   cues: SubtitleCue[];
   audioName?: string | null;
+  hasCustomVoiceAudio?: boolean;
   audioDurationSec: number;
   voicePlaybackRate?: number;
   audioEnvelope?: Float32Array | null;
+  durationSettings?: ProjectDurationSettings;
   emphasisTemplate?: WordStyleOverride;
   onClose: () => void;
+  onOpenProjectSettings?: () => void;
   onImportCues: (cues: SubtitleCue[]) => void;
   onImportSrtText: (srtText: string) => void;
   onImportWordJson?: (jsonText: string) => void;
@@ -70,11 +79,14 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
   isOpen,
   cues,
   audioName = null,
+  hasCustomVoiceAudio = false,
   audioDurationSec,
   voicePlaybackRate = 1,
   audioEnvelope = null,
+  durationSettings,
   emphasisTemplate,
   onClose,
+  onOpenProjectSettings,
   onImportCues,
   onImportSrtText,
   onImportWordJson,
@@ -82,6 +94,11 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
   onUploadAudio,
 }) => {
   const [mode, setMode] = useState<EditorMode>('script');
+  const [scriptTimingMode, setScriptTimingMode] = useState<'auto_by_cues' | 'fit_voice_audio'>(() =>
+    hasCustomVoiceAudio && durationSettings?.timingMode === 'fit_voice_audio'
+      ? 'fit_voice_audio'
+      : 'auto_by_cues'
+  );
   const [chipMode, setChipMode] = useState<ChipActionMode>('bracket');
   const [scriptText, setScriptText] = useState(() => cuesToScriptText(cues));
   const [srtText, setSrtText] = useState(() => exportSrt(cues, true));
@@ -173,17 +190,45 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
     [mode, scriptText, selection.start, selection.end]
   );
 
+  const effectiveDurationSettings = useMemo(
+    () => ({ ...DEFAULT_DURATION_SETTINGS, ...durationSettings }),
+    [durationSettings]
+  );
+
   const calibratedCues = useMemo(
     () =>
-      buildTimedCuesFromScript(
-        scriptText,
-        audioDurationSec,
-        audioEnvelope,
-        emphasisTemplate,
-        voicePlaybackRate
-      ),
-    [scriptText, audioDurationSec, audioEnvelope, emphasisTemplate, voicePlaybackRate]
+      scriptTimingMode === 'fit_voice_audio'
+        ? buildTimedCuesFromScript(
+            scriptText,
+            audioDurationSec,
+            audioEnvelope,
+            emphasisTemplate,
+            voicePlaybackRate
+          )
+        : buildTimedCuesFromReadingPace(
+            scriptText,
+            effectiveDurationSettings,
+            emphasisTemplate,
+            voicePlaybackRate
+          ),
+    [
+      scriptTimingMode,
+      scriptText,
+      audioDurationSec,
+      audioEnvelope,
+      emphasisTemplate,
+      voicePlaybackRate,
+      effectiveDurationSettings,
+    ]
   );
+
+  const calibratedTotalSec = useMemo(() => {
+    if (calibratedCues.length === 0) return 0;
+    const lastEnd = calibratedCues[calibratedCues.length - 1]?.endSec ?? 0;
+    return scriptTimingMode === 'fit_voice_audio'
+      ? Math.max(audioDurationSec, lastEnd)
+      : lastEnd + effectiveDurationSettings.endPaddingSec;
+  }, [calibratedCues, scriptTimingMode, audioDurationSec, effectiveDurationSettings.endPaddingSec]);
 
   const storyboardResult = useMemo(() => {
     if (!storyboardObj) return null;
@@ -316,6 +361,9 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
     } else if (nextMode === 'script') {
       if (mode === 'storyboard' && storyboardResult && storyboardResult.cues.length > 0) {
         setScriptText(cuesToScriptText(storyboardResult.cues));
+        if (!hasCustomVoiceAudio) {
+          setScriptTimingMode('auto_by_cues');
+        }
       } else if (mode === 'srt') {
         const parsed = parseSrt(srtText, emphasisTemplate);
         if (parsed.length > 0) {
@@ -408,7 +456,8 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
 
   const avgCueDuration =
     calibratedCues.length > 0
-      ? audioDurationSec / calibratedCues.length
+      ? calibratedCues.reduce((sum, c) => sum + Math.max(0, c.endSec - c.startSec), 0) /
+        calibratedCues.length
       : 0;
 
   return (
@@ -687,7 +736,7 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
               <div className="flex items-center gap-2 shrink-0 ml-auto">
                 {mode === 'script' && (
                   <span className="sm:hidden text-[10.5px] font-mono-tabular text-[#34D399] whitespace-nowrap">
-                    {calibratedCues.length} câu · {formatTimecodeShort(audioDurationSec)}
+                    {calibratedCues.length} câu · {formatTimecodeShort(calibratedTotalSec)}
                   </span>
                 )}
                 <button
@@ -1001,12 +1050,46 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
             </div>
           ) : mode === 'script' ? (
             <div className="flex flex-col gap-2 flex-1 min-h-0">
-              <div className="hidden sm:flex items-center justify-between text-[11px] text-[#9BA3B4] flex-wrap gap-2 shrink-0">
-                <span>
-                  Mỗi dòng (<strong>Enter</strong>) là 1 câu. Dùng <strong className="text-[#38BDF8]">◀ Từ / Từ ▶</strong> hoặc chạm dãy từ bên dưới để chọn chỗ ngắt chính xác.
-                </span>
-                <span className="font-mono-tabular text-[#34D399]">
-                  {calibratedCues.length} câu · Audio {formatTimecodeShort(audioDurationSec)}
+              <div className="flex items-center justify-between text-[11px] text-[#9BA3B4] flex-wrap gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setScriptTimingMode('auto_by_cues')}
+                    className={`px-2 py-0.5 rounded border text-[10.5px] font-medium cursor-pointer transition-colors ${
+                      scriptTimingMode === 'auto_by_cues'
+                        ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
+                        : 'bg-[#171A21] border-white/10 text-[#9BA3B4] hover:text-white'
+                    }`}
+                  >
+                    Tự cân theo độ dài từng câu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScriptTimingMode('fit_voice_audio')}
+                    className={`px-2 py-0.5 rounded border text-[10.5px] font-medium cursor-pointer transition-colors ${
+                      scriptTimingMode === 'fit_voice_audio'
+                        ? 'bg-[#38BDF8]/18 border-[#38BDF8]/60 text-[#7DD3FC]'
+                        : 'bg-[#171A21] border-white/10 text-[#9BA3B4] hover:text-white'
+                    }`}
+                  >
+                    Ép khớp {hasCustomVoiceAudio ? audioName : 'Audio mẫu'} (
+                    {formatTimecodeShort(audioDurationSec)})
+                  </button>
+                  {onOpenProjectSettings && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenProjectSettings();
+                      }}
+                      className="px-2 py-0.5 rounded border border-white/10 bg-[#171A21] hover:bg-[#222735] text-[10.5px] text-[#CBD5E1] cursor-pointer"
+                    >
+                      Cài đặt đọc...
+                    </button>
+                  )}
+                </div>
+                <span className="hidden sm:inline font-mono-tabular text-[#34D399]">
+                  {calibratedCues.length} câu · Tổng video {formatTimecodeShort(calibratedTotalSec)}
                   {avgCueDuration > 0 ? ` (~${avgCueDuration.toFixed(1)}s/câu)` : ''}
                 </span>
               </div>
@@ -1230,69 +1313,73 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
         <div className="px-3 sm:px-5 py-2.5 sm:py-3 border-t border-white/8 flex items-center justify-between gap-2 bg-[#111318] shrink-0">
           <div className="hidden sm:flex text-[11px] text-[#8E95A5] items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-            <span>
-              {mode === 'storyboard'
-                ? 'Tự động tách câu theo thời lượng shot & đánh dấu từ khóa'
-                : mode === 'script'
-                ? 'Tự động chia thời lượng theo độ dài câu & nhịp âm thanh'
-                : 'Giữ nguyên mã thời gian SRT bạn đã nhập'}
-            </span>
-          </div>
+              <span>
+                {mode === 'storyboard'
+                  ? 'Tự động tách câu theo thời lượng shot & đánh dấu từ khóa'
+                  : mode === 'script'
+                  ? scriptTimingMode === 'fit_voice_audio'
+                    ? 'Chia thời lượng câu khớp với độ dài Audio hiện tại'
+                    : `Tự cân thời lượng từng câu (${effectiveDurationSettings.readingCharsPerSec} ký tự/s, tối thiểu ${effectiveDurationSettings.minCueDurationSec.toFixed(1)}s/câu)`
+                  : 'Giữ nguyên mã thời gian SRT bạn đã nhập'}
+              </span>
+            </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
-            {mode === 'storyboard' && storyboardResult && storyboardResult.cues.length > 0 && (
+            <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
+              {mode === 'storyboard' && storyboardResult && storyboardResult.cues.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleSwitchMode('script')}
+                  className="px-3 py-2 text-xs font-medium text-[#CBD5E1] hover:text-white bg-[#1A1E28] hover:bg-[#242A38] border border-white/10 rounded-md cursor-pointer whitespace-nowrap"
+                >
+                  Chỉnh tay
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => handleSwitchMode('script')}
-                className="px-3 py-2 text-xs font-medium text-[#CBD5E1] hover:text-white bg-[#1A1E28] hover:bg-[#242A38] border border-white/10 rounded-md cursor-pointer whitespace-nowrap"
+                onClick={onClose}
+                className="px-3.5 py-2 text-xs font-medium text-[#A1A8B8] hover:text-white rounded-md cursor-pointer"
               >
-                Chỉnh tay
+                Hủy
               </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3.5 py-2 text-xs font-medium text-[#A1A8B8] hover:text-white rounded-md cursor-pointer"
-            >
-              Hủy
-            </button>
-            <button
-              type="button"
-              disabled={
-                mode === 'storyboard'
-                  ? !storyboardResult || storyboardResult.cues.length === 0
-                  : mode === 'script'
-                  ? calibratedCues.length === 0
-                  : !srtText.trim()
-              }
-              onClick={() => {
-                if (mode === 'storyboard') {
-                  if (storyboardResult && storyboardResult.cues.length > 0) {
-                    if (onImportStoryboard) {
-                      onImportStoryboard(storyboardResult, syncStoryboardMeta);
-                    } else {
-                      onImportCues(storyboardResult.cues);
-                    }
-                    onClose();
-                  }
-                } else if (mode === 'script') {
-                  if (calibratedCues.length > 0) {
-                    onImportCues(calibratedCues);
-                    onClose();
-                  }
-                } else {
-                  onImportSrtText(srtText);
-                  onClose();
+              <button
+                type="button"
+                disabled={
+                  mode === 'storyboard'
+                    ? !storyboardResult || storyboardResult.cues.length === 0
+                    : mode === 'script'
+                    ? calibratedCues.length === 0
+                    : !srtText.trim()
                 }
-              }}
-              className="flex-1 sm:flex-none px-4 py-2 bg-[#FF5A1F] hover:bg-[#E84D14] disabled:opacity-40 text-white text-xs font-semibold rounded-md cursor-pointer disabled:cursor-not-allowed text-center"
-            >
-              {mode === 'storyboard'
-                ? 'Áp dụng Phụ đề Phân cảnh'
-                : mode === 'script'
-                ? 'Cân Audio & Lưu vào Dự án'
-                : 'Áp dụng SRT vào Timeline'}
-            </button>
+                onClick={() => {
+                  if (mode === 'storyboard') {
+                    if (storyboardResult && storyboardResult.cues.length > 0) {
+                      if (onImportStoryboard) {
+                        onImportStoryboard(storyboardResult, syncStoryboardMeta);
+                      } else {
+                        onImportCues(storyboardResult.cues);
+                      }
+                      onClose();
+                    }
+                  } else if (mode === 'script') {
+                    if (calibratedCues.length > 0) {
+                      onImportCues(calibratedCues);
+                      onClose();
+                    }
+                  } else {
+                    onImportSrtText(srtText);
+                    onClose();
+                  }
+                }}
+                className="flex-1 sm:flex-none px-4 py-2 bg-[#FF5A1F] hover:bg-[#E84D14] disabled:opacity-40 text-white text-xs font-semibold rounded-md cursor-pointer disabled:cursor-not-allowed text-center"
+              >
+                {mode === 'storyboard'
+                  ? 'Áp dụng Phụ đề Phân cảnh'
+                  : mode === 'script'
+                  ? scriptTimingMode === 'fit_voice_audio'
+                    ? 'Cân Audio & Lưu vào Dự án'
+                    : 'Lưu vào Dự án (Tự cân câu)'
+                  : 'Áp dụng SRT vào Timeline'}
+              </button>
           </div>
         </div>
       </div>

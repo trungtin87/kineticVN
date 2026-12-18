@@ -11,6 +11,7 @@ import {
   Redo2,
   RotateCcw,
   Save,
+  Settings2,
   Sparkles,
   Undo2,
   WifiOff,
@@ -41,6 +42,7 @@ interface TopBarProps {
   onOpenExport: () => void;
   onOpenShortcuts?: () => void;
   onOpenOfflineMode?: () => void;
+  onOpenProjectSettings?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -64,6 +66,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenExport,
   onOpenShortcuts,
   onOpenOfflineMode,
+  onOpenProjectSettings,
 }) => {
   const [isOnline, setIsOnline] = React.useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -295,6 +298,19 @@ export const TopBar: React.FC<TopBarProps> = ({
           >
             <FileCode2 className="w-4 h-4" />
           </a>
+        )}
+
+        {onOpenProjectSettings && (
+          <button
+            type="button"
+            onClick={onOpenProjectSettings}
+            title="Cài đặt Dự án & Thời lượng Video"
+            aria-label="Cài đặt Dự án"
+            className="flex items-center gap-1.5 px-2 py-1.5 min-h-[36px] text-xs font-medium text-[#CBD5E1] hover:text-white hover:bg-white/6 rounded-md transition-colors cursor-pointer shrink-0"
+          >
+            <Settings2 className="w-4 h-4 text-[#34D399]" />
+            <span className="hidden xl:inline">Cài đặt</span>
+          </button>
         )}
 
         {onOpenShortcuts && (

@@ -17,6 +17,7 @@ import {
   AspectRatioId,
   ExportFormat,
   ExportResolution,
+  ProjectTimingMode,
   StudioProject,
 } from '../types/studio';
 import { preloadWatermarkImage, renderKineticScene } from '../engine/kineticRenderer';
@@ -31,6 +32,8 @@ interface ExportModalProps {
   bgAudioFile?: File | null;
   totalDurationSec: number;
   audioEnvelope: Float32Array | null;
+  hasCustomVoiceAudio?: boolean;
+  timingMode?: ProjectTimingMode;
   onClose: () => void;
 }
 
@@ -117,6 +120,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   bgAudioFile = null,
   totalDurationSec,
   audioEnvelope,
+  hasCustomVoiceAudio = false,
+  timingMode = 'auto_by_cues',
   onClose,
 }) => {
   const project = duAnGoc;
@@ -890,11 +895,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 onChange={(e) => setRangeMode(e.target.value as 'full' | 'cues')}
                 className="w-full bg-[#171A21] border border-white/10 rounded px-2.5 py-2 text-xs text-[#F4F5F7] focus:outline-none focus:border-[#FF5A1F]"
               >
-                <option value="full">Toàn bộ Audio</option>
-                <option value="cues">Hết câu phụ đề</option>
+                <option value="full">Toàn bộ dự án ({totalDurationSec.toFixed(1)}s)</option>
+                <option value="cues">
+                  Hết câu phụ đề ({Math.max(0.5, Math.min(totalDurationSec, lastCueEnd + 0.5)).toFixed(1)}s)
+                </option>
               </select>
             </div>
           </div>
+
+          {!hasCustomVoiceAudio && timingMode !== 'fit_voice_audio' && !audioFile && (
+            <div className="px-3 py-2 bg-[#171A21] border border-white/8 rounded-md text-[11px] text-[#9BA3B4]">
+              Chưa có file Audio giọng nói riêng — video sẽ xuất đúng{' '}
+              <strong className="text-white">{renderDuration.toFixed(1)}s</strong> theo thời lượng
+              các câu phụ đề (không chèn nhạc mẫu 15.6s).
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <label className="text-[11px] text-[#8E95A5]">
