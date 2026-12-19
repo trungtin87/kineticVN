@@ -128,6 +128,87 @@ export function encodeMonoWavBlob(samples: Float32Array, sampleRate: number): Bl
   return new Blob([buffer], { type: 'audio/wav' });
 }
 
+/**
+ * Giải mã tệp WAV chuẩn RIFF (PCM 16-bit, 24-bit hoặc IEEE float 32-bit) về mảng mono Float32Array.
+ */
+export function decodeWavToFloat32(arrayBuffer: ArrayBuffer): {
+  samples: Float32Array;
+  sampleRate: number;
+} {
+  const view = new DataView(arrayBuffer);
+  if (arrayBuffer.byteLength < 44) {
+    throw new Error('Dữ liệu WAV không hợp lệ (quá ngắn).');
+  }
+  const readAscii = (offset: number, len: number) => {
+    let out = '';
+    for (let i = 0; i < len; i++) out += String.fromCharCode(view.getUint8(offset + i));
+    return out;
+  };
+  if (readAscii(0, 4) !== 'RIFF' || readAscii(8, 4) !== 'WAVE') {
+    throw new Error('Định dạng âm thanh không phải chuẩn WAV RIFF.');
+  }
+
+  let audioFormat = 1;
+  let numChannels = 1;
+  let sampleRate = 24000;
+  let bitsPerSample = 16;
+  let dataOffset = -1;
+  let dataSize = 0;
+
+  let pos = 12;
+  while (pos + 8 <= arrayBuffer.byteLength) {
+    const chunkId = readAscii(pos, 4);
+    const chunkSize = view.getUint32(pos + 4, true);
+    const bodyStart = pos + 8;
+    if (chunkId === 'fmt ' && chunkSize >= 16) {
+      audioFormat = view.getUint16(bodyStart, true);
+      numChannels = Math.max(1, view.getUint16(bodyStart + 2, true));
+      sampleRate = view.getUint32(bodyStart + 4, true);
+      bitsPerSample = view.getUint16(bodyStart + 14, true);
+    } else if (chunkId === 'data') {
+      dataOffset = bodyStart;
+      dataSize = Math.min(chunkSize, arrayBuffer.byteLength - bodyStart);
+      break;
+    }
+    pos = bodyStart + chunkSize + (chunkSize % 2);
+  }
+
+  if (dataOffset < 0 || dataSize <= 0) {
+    throw new Error('Không tìm thấy dữ liệu mẫu trong tệp WAV.');
+  }
+
+  const bytesPerSample = Math.max(1, bitsPerSample / 8);
+  const frameSize = bytesPerSample * numChannels;
+  const numFrames = Math.floor(dataSize / frameSize);
+  const out = new Float32Array(numFrames);
+
+  for (let i = 0; i < numFrames; i++) {
+    let sum = 0;
+    for (let ch = 0; ch < numChannels; ch++) {
+      const samplePos = dataOffset + i * frameSize + ch * bytesPerSample;
+      let val = 0;
+      if (audioFormat === 3 && bitsPerSample === 32) {
+        val = view.getFloat32(samplePos, true);
+      } else if (bitsPerSample === 16) {
+        val = view.getInt16(samplePos, true) / 32768;
+      } else if (bitsPerSample === 24) {
+        const b0 = view.getUint8(samplePos);
+        const b1 = view.getUint8(samplePos + 1);
+        const b2 = view.getUint8(samplePos + 2);
+        let raw = (b2 << 16) | (b1 << 8) | b0;
+        if (raw & 0x800000) raw -= 0x1000000;
+        val = raw / 8388608;
+      } else if (bitsPerSample === 8) {
+        val = (view.getUint8(samplePos) - 128) / 128;
+      }
+      sum += val;
+    }
+    out[i] = Math.max(-1, Math.min(1, sum / numChannels));
+  }
+
+  return { samples: out, sampleRate };
+}
+
 export interface RawSynthesizedSegment {
   cueId: string;
   origStartSec: number;

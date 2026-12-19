@@ -18,7 +18,11 @@ import {
   ProjectTimingMode,
   SubtitleCue,
 } from '../types/studio';
-import { formatTimecodeShort, rebalanceExistingCuesByPace } from '../utils/srtParser';
+import {
+  formatTimecodeShort,
+  rebalanceExistingCuesByPace,
+  syncCuesWithAudio,
+} from '../utils/srtParser';
 
 interface ProjectSettingsModalProps {
   isOpen: boolean;
@@ -28,6 +32,7 @@ interface ProjectSettingsModalProps {
   hasCustomVoiceAudio: boolean;
   audioName: string | null;
   effectiveAudioDurationSec: number;
+  audioEnvelope?: Float32Array | null;
   voicePlaybackRate: number;
   onSave: (next: ProjectDurationSettings) => void;
   onSaveAndRebalance: (next: ProjectDurationSettings) => void;
@@ -42,6 +47,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
   hasCustomVoiceAudio,
   audioName,
   effectiveAudioDurationSec,
+  audioEnvelope = null,
   voicePlaybackRate,
   onSave,
   onSaveAndRebalance,
@@ -76,11 +82,19 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
     return Math.max(2, currentCuesEndSec + draft.endPaddingSec);
   }, [draft, effectiveAudioDurationSec, currentCuesEndSec]);
 
+  const isAudioFirst = hasCustomVoiceAudio || draft.timingMode !== 'auto_by_cues';
+
   const rebalancedPreview = useMemo(() => {
     if (cues.length === 0) {
       return { totalSec: Math.max(2, draft.endPaddingSec + 2), avgCueSec: 0 };
     }
-    const nextCues = rebalanceExistingCuesByPace(cues, draft, voicePlaybackRate);
+    const targetDur =
+      draft.timingMode === 'fixed_seconds'
+        ? Math.max(2, draft.fixedDurationSec || 60)
+        : effectiveAudioDurationSec;
+    const nextCues = isAudioFirst
+      ? syncCuesWithAudio(cues, targetDur, audioEnvelope, voicePlaybackRate)
+      : rebalanceExistingCuesByPace(cues, draft, voicePlaybackRate);
     const lastEnd = nextCues[nextCues.length - 1]?.endSec ?? 0;
     const avgDur =
       nextCues.reduce((sum, c) => sum + Math.max(0, c.endSec - c.startSec), 0) /
@@ -88,11 +102,11 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
     const totalSec =
       draft.timingMode === 'fixed_seconds'
         ? Math.max(2, draft.fixedDurationSec || 60)
-        : draft.timingMode === 'fit_voice_audio'
+        : isAudioFirst
         ? Math.max(2, effectiveAudioDurationSec, lastEnd + draft.endPaddingSec)
         : Math.max(2, lastEnd + draft.endPaddingSec);
     return { totalSec, avgCueSec: avgDur };
-  }, [cues, draft, voicePlaybackRate, effectiveAudioDurationSec]);
+  }, [cues, draft, isAudioFirst, audioEnvelope, voicePlaybackRate, effectiveAudioDurationSec]);
 
   if (!isOpen) return null;
 
@@ -106,25 +120,28 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
     title: string;
     desc: string;
     icon: React.ReactNode;
+    recommended?: boolean;
   }[] = [
     {
-      id: 'auto_by_cues',
-      title: 'Tự cân từ số câu & độ dài câu',
-      desc: 'Mỗi câu dài/ngắn tự có thời lượng đọc riêng. Tổng video = tổng các câu + nghỉ cuối, không bị khóa theo audio mẫu.',
-      icon: <Sparkles className="w-4 h-4 text-[#34D399]" />,
+      id: 'fit_voice_audio',
+      title: 'Luôn cân chữ theo Audio',
+      desc: hasCustomVoiceAudio
+        ? `Dùng "${audioName}" (${formatTimecodeShort(effectiveAudioDurationSec)}) làm chuẩn duy nhất để căn toàn bộ chữ & word-timing.`
+        : `Dùng thời lượng Audio (${formatTimecodeShort(effectiveAudioDurationSec)}) làm chuẩn duy nhất khi bạn có file giọng nói.`,
+      icon: <Music className="w-4 h-4 text-[#38BDF8]" />,
+      recommended: hasCustomVoiceAudio,
     },
     {
-      id: 'fit_voice_audio',
-      title: 'Khớp thời lượng Audio giọng nói',
-      desc: hasCustomVoiceAudio
-        ? `Cân toàn bộ câu phụ đề khớp file "${audioName}" (${formatTimecodeShort(effectiveAudioDurationSec)}).`
-        : `Dùng thời lượng Audio hiện có (${formatTimecodeShort(effectiveAudioDurationSec)}) làm khung tổng cho video.`,
-      icon: <Music className="w-4 h-4 text-[#38BDF8]" />,
+      id: 'auto_by_cues',
+      title: 'Tự ước lượng khi chưa có Audio',
+      desc: 'Chỉ dùng khi dựng kịch bản thuần chữ (chưa có giọng đọc). Mỗi câu tự tính thời lượng theo độ dài đọc.',
+      icon: <Sparkles className="w-4 h-4 text-[#34D399]" />,
+      recommended: !hasCustomVoiceAudio,
     },
     {
       id: 'fixed_seconds',
-      title: 'Đặt tổng thời lượng cố định',
-      desc: 'Khóa tổng độ dài video đúng số giây bạn chỉ định (dùng khi dựng đúng slot 15s, 30s, 60s...).',
+      title: 'Khung thời lượng cố định',
+      desc: 'Khóa tổng độ dài video đúng số giây chỉ định (slot 15s, 30s, 60s...) rồi căn đều chữ theo khung.',
       icon: <Lock className="w-4 h-4 text-[#F59E0B]" />,
     },
   ];
@@ -246,23 +263,49 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
               </li>
 
               <li>
-                <strong>Nếu bấm “Cân lại thời lượng các câu”:</strong> Với tốc độ đọc{' '}
-                <span className="font-mono-tabular text-white">
-                  {draft.readingCharsPerSec} ký tự/giây
-                </span>{' '}
-                (tối thiểu {draft.minCueDurationSec.toFixed(1)}s/câu), {cues.length} câu sẽ có thời
-                lượng trung bình{' '}
-                <strong className="text-white">
-                  {rebalancedPreview.avgCueSec.toFixed(2)}s/câu
-                </strong>{' '}
-                và tổng video ước tính{' '}
-                <strong className="text-[#34D399]">
-                  {formatTimecodeShort(rebalancedPreview.totalSec)}
-                </strong>
-                .
+                <strong>Nếu bấm nút đồng bộ bên dưới:</strong>{' '}
+                {isAudioFirst ? (
+                  <>
+                    Hệ thống sẽ <strong className="text-[#38BDF8]">luôn cân chữ theo âm thanh</strong>{' '}
+                    (không ước lượng tách rời) để tránh lệch tiếng. Trung bình{' '}
+                    <strong className="text-white">
+                      {rebalancedPreview.avgCueSec.toFixed(2)}s/câu
+                    </strong>
+                    , tổng video{' '}
+                    <strong className="text-[#34D399]">
+                      {formatTimecodeShort(rebalancedPreview.totalSec)}
+                    </strong>
+                    .
+                  </>
+                ) : (
+                  <>
+                    Chưa có Audio giọng nói riêng — với tốc độ đọc{' '}
+                    <span className="font-mono-tabular text-white">
+                      {draft.readingCharsPerSec} ký tự/giây
+                    </span>{' '}
+                    (tối thiểu {draft.minCueDurationSec.toFixed(1)}s/câu), {cues.length} câu sẽ có
+                    thời lượng trung bình{' '}
+                    <strong className="text-white">
+                      {rebalancedPreview.avgCueSec.toFixed(2)}s/câu
+                    </strong>{' '}
+                    và tổng video ước tính{' '}
+                    <strong className="text-[#34D399]">
+                      {formatTimecodeShort(rebalancedPreview.totalSec)}
+                    </strong>
+                    .
+                  </>
+                )}
               </li>
             </ul>
           </div>
+
+          {hasCustomVoiceAudio && (
+            <div className="px-3 py-2 rounded-md bg-[#38BDF8]/10 border border-[#38BDF8]/35 text-[11px] text-[#BAE6FD] leading-snug">
+              Dự án đang có Audio giọng đọc riêng (<strong>{audioName}</strong>). Để tránh tình
+              trạng cân chữ xong lại lệch tiếng, khi áp dụng đồng bộ ứng dụng sẽ luôn lấy Audio làm
+              chuẩn duy nhất và tự giữ chế độ <strong>Luôn cân chữ theo Audio</strong>.
+            </div>
+          )}
 
           {/* Timing Mode Cards */}
           <div className="space-y-2">
@@ -283,9 +326,16 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
                         : 'bg-[#171A21] border-white/8 hover:border-white/25'
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-                      {card.icon}
-                      <span>{card.title}</span>
+                    <div className="flex items-start justify-between gap-1.5 text-xs font-semibold text-white">
+                      <span className="flex items-center gap-1.5">
+                        {card.icon}
+                        <span>{card.title}</span>
+                      </span>
+                      {card.recommended && (
+                        <span className="text-[9.5px] font-semibold px-1.5 py-px rounded bg-[#38BDF8]/20 text-[#7DD3FC] shrink-0">
+                          Chuẩn
+                        </span>
+                      )}
                     </div>
                     <p className="text-[11px] text-[#9BA3B4] leading-snug">{card.desc}</p>
                   </button>
@@ -489,7 +539,13 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
               className="px-4 py-2 bg-[#FF5A1F] hover:bg-[#E84D14] text-white text-xs font-semibold rounded-md flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Áp dụng &amp; Cân lại {cues.length} câu</span>
+              <span>
+                {isAudioFirst
+                  ? draft.timingMode === 'fixed_seconds'
+                    ? `Áp dụng & Khớp ${cues.length} câu`
+                    : `Áp dụng & Đồng bộ ${cues.length} câu theo Audio`
+                  : `Áp dụng & Ước lượng ${cues.length} câu`}
+              </span>
             </button>
           )}
         </div>

@@ -129,6 +129,7 @@ interface InspectorPanelProps {
   audioSyncNeedsSync?: boolean;
   audioSyncDeltaSec?: number;
   justSyncedAudio?: boolean;
+  hasCustomVoiceAudio?: boolean;
   timingMode?: ProjectTimingMode;
   onUpdateTypography: (patch: Partial<TypographyConfig>, coalesceKey?: string) => void;
   onUpdateMotion: (patch: Partial<MotionConfig>, coalesceKey?: string) => void;
@@ -216,6 +217,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   audioSyncNeedsSync = false,
   audioSyncDeltaSec = 0,
   justSyncedAudio = false,
+  hasCustomVoiceAudio = false,
   timingMode = 'auto_by_cues',
   onUpdateTypography,
   onUpdateMotion,
@@ -983,52 +985,55 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     </div>
                   </div>
 
-                  {onSyncCuesWithAudio && cues.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={onSyncCuesWithAudio}
-                      title={
-                        timingMode === 'auto_by_cues'
-                          ? 'Tính lại thời lượng từng câu dựa trên độ dài chữ & tốc độ đọc trong Cài đặt Dự án'
-                          : 'Căn chỉnh lại thời gian hiển thị của toàn bộ các câu cho khớp với tốc độ và độ dài Audio hiện tại'
-                      }
-                      className={`w-full py-1.5 px-2.5 rounded-md border text-[11px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                        justSyncedAudio
-                          ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
-                          : timingMode !== 'auto_by_cues' && audioSyncNeedsSync
-                          ? 'bg-[#38BDF8]/15 hover:bg-[#38BDF8]/24 border-[#38BDF8]/55 text-[#E0F2FE]'
-                          : 'bg-[#171A21] hover:bg-[#20242E] border-white/10 text-[#D5D9E2]'
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5 truncate">
-                        {justSyncedAudio ? (
-                          <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-                        ) : (
-                          <RefreshCw className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                  {onSyncCuesWithAudio && cues.length > 0 && (() => {
+                    const isAudioSynced = hasCustomVoiceAudio || timingMode !== 'auto_by_cues';
+                    return (
+                      <button
+                        type="button"
+                        onClick={onSyncCuesWithAudio}
+                        title={
+                          isAudioSynced
+                            ? 'Luôn lấy Audio làm chuẩn để căn chỉnh toàn bộ chữ và word-timing khớp theo giọng đọc'
+                            : 'Chưa có Audio giọng nói — tạm ước lượng thời lượng từng câu dựa trên độ dài chữ'
+                        }
+                        className={`w-full py-1.5 px-2.5 rounded-md border text-[11px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                          justSyncedAudio
+                            ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
+                            : isAudioSynced && audioSyncNeedsSync
+                            ? 'bg-[#38BDF8]/15 hover:bg-[#38BDF8]/24 border-[#38BDF8]/55 text-[#E0F2FE]'
+                            : 'bg-[#171A21] hover:bg-[#20242E] border-white/10 text-[#D5D9E2]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5 truncate">
+                          {justSyncedAudio ? (
+                            <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+                          ) : (
+                            <RefreshCw className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                          )}
+                          <span className="truncate">
+                            {justSyncedAudio
+                              ? isAudioSynced
+                                ? 'Đã cân chữ khớp Audio'
+                                : 'Đã ước lượng nhịp chữ'
+                              : isAudioSynced
+                              ? 'Đồng bộ chữ theo Audio'
+                              : 'Ước lượng nhịp từ chữ'}
+                          </span>
+                        </span>
+                        {!justSyncedAudio && isAudioSynced && audioSyncNeedsSync && (
+                          <span className="text-[10px] font-mono-tabular px-1.5 py-px rounded bg-[#38BDF8]/20 text-[#7DD3FC] shrink-0">
+                            {Math.abs(audioSyncDeltaSec) >= 0.1
+                              ? `Lệch ${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`
+                              : 'Khớp lại'}
+                          </span>
                         )}
-                        <span className="truncate">
-                          {justSyncedAudio
-                            ? timingMode === 'auto_by_cues'
-                              ? 'Đã cân lại nhịp từng câu'
-                              : 'Đã đồng bộ chữ khớp Audio'
-                            : timingMode === 'auto_by_cues'
-                            ? 'Cân lại nhịp từng câu'
-                            : 'Đồng bộ chữ & âm thanh cho khớp'}
-                        </span>
-                      </span>
-                      {!justSyncedAudio && timingMode !== 'auto_by_cues' && audioSyncNeedsSync && (
-                        <span className="text-[10px] font-mono-tabular px-1.5 py-px rounded bg-[#38BDF8]/20 text-[#7DD3FC] shrink-0">
-                          {Math.abs(audioSyncDeltaSec) >= 0.1
-                            ? `Lệch ${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`
-                            : 'Khớp lại'}
-                        </span>
-                      )}
-                    </button>
-                  )}
+                      </button>
+                    );
+                  })()}
 
                   {(onStretchCuesTempo || onShiftCuesOffset) && cues.length > 0 && (
-                    <div className="grid grid-cols-4 gap-1">
-                      {onStretchCuesTempo && (
+                    <div className={`grid gap-1 ${hasCustomVoiceAudio ? 'grid-cols-2' : 'grid-cols-4'}`}>
+                      {!hasCustomVoiceAudio && onStretchCuesTempo && (
                         <>
                           <button
                             type="button"
@@ -1053,18 +1058,18 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => onShiftCuesOffset(-0.2)}
-                            title="Dịch toàn bộ chữ sớm hơn 0.2s"
+                            title="Dịch tinh toàn bộ chữ sớm hơn 0.2s (giữ nguyên độ dài khớp Audio)"
                             className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
                           >
-                            -0.2s
+                            Dịch -0.2s
                           </button>
                           <button
                             type="button"
                             onClick={() => onShiftCuesOffset(0.2)}
-                            title="Dịch toàn bộ chữ trễ hơn 0.2s"
+                            title="Dịch tinh toàn bộ chữ trễ hơn 0.2s (giữ nguyên độ dài khớp Audio)"
                             className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
                           >
-                            +0.2s
+                            Dịch +0.2s
                           </button>
                         </>
                       )}
@@ -2624,52 +2629,55 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 </>
               )}
 
-              {onSyncCuesWithAudio && cues.length > 0 && (
-                <button
-                  type="button"
-                  onClick={onSyncCuesWithAudio}
-                  title={
-                    timingMode === 'auto_by_cues'
-                      ? 'Tính lại thời lượng từng câu dựa trên độ dài chữ & tốc độ đọc trong Cài đặt Dự án'
-                      : 'Tự động cân chỉnh lại toàn bộ thời gian hiển thị chữ cho khớp với tốc độ âm thanh và vùng giọng nói thực tế'
-                  }
-                  className={`w-full py-2 px-3 rounded-md border text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                    justSyncedAudio
-                      ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
-                      : timingMode !== 'auto_by_cues' && audioSyncNeedsSync
-                      ? 'bg-[#38BDF8]/18 hover:bg-[#38BDF8]/28 border-[#38BDF8]/65 text-white'
-                      : 'bg-[#171A21] hover:bg-[#20242E] border-white/12 text-[#E2E5EC]'
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5 truncate">
-                    {justSyncedAudio ? (
-                      <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-                    ) : (
-                      <RefreshCw className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+              {onSyncCuesWithAudio && cues.length > 0 && (() => {
+                const isAudioSynced = hasCustomVoiceAudio || timingMode !== 'auto_by_cues';
+                return (
+                  <button
+                    type="button"
+                    onClick={onSyncCuesWithAudio}
+                    title={
+                      isAudioSynced
+                        ? 'Luôn lấy Audio làm chuẩn để căn chỉnh lại toàn bộ thời gian hiển thị chữ cho khớp giọng đọc thực tế'
+                        : 'Chưa có Audio giọng nói — tạm ước lượng thời lượng từng câu dựa trên độ dài chữ'
+                    }
+                    className={`w-full py-2 px-3 rounded-md border text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                      justSyncedAudio
+                        ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
+                        : isAudioSynced && audioSyncNeedsSync
+                        ? 'bg-[#38BDF8]/18 hover:bg-[#38BDF8]/28 border-[#38BDF8]/65 text-white'
+                        : 'bg-[#171A21] hover:bg-[#20242E] border-white/12 text-[#E2E5EC]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5 truncate">
+                      {justSyncedAudio ? (
+                        <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                      )}
+                      <span className="truncate">
+                        {justSyncedAudio
+                          ? isAudioSynced
+                            ? 'Đã cân chữ khớp Audio'
+                            : 'Đã ước lượng nhịp chữ'
+                          : isAudioSynced
+                          ? 'Đồng bộ chữ theo Audio'
+                          : 'Ước lượng nhịp từ chữ'}
+                      </span>
+                    </span>
+                    {!justSyncedAudio && isAudioSynced && audioSyncNeedsSync && (
+                      <span className="text-[10px] font-mono-tabular px-1.5 py-0.5 rounded bg-[#38BDF8]/25 text-[#BAE6FD] shrink-0">
+                        {Math.abs(audioSyncDeltaSec) >= 0.1
+                          ? `Lệch ${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`
+                          : 'Khớp lại'}
+                      </span>
                     )}
-                    <span className="truncate">
-                      {justSyncedAudio
-                        ? timingMode === 'auto_by_cues'
-                          ? 'Đã cân lại nhịp từng câu'
-                          : 'Đã đồng bộ chữ khớp Audio'
-                        : timingMode === 'auto_by_cues'
-                        ? 'Cân lại nhịp từng câu'
-                        : 'Đồng bộ chữ & âm thanh cho khớp'}
-                    </span>
-                  </span>
-                  {!justSyncedAudio && timingMode !== 'auto_by_cues' && audioSyncNeedsSync && (
-                    <span className="text-[10px] font-mono-tabular px-1.5 py-0.5 rounded bg-[#38BDF8]/25 text-[#BAE6FD] shrink-0">
-                      {Math.abs(audioSyncDeltaSec) >= 0.1
-                        ? `Lệch ${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`
-                        : 'Khớp lại'}
-                    </span>
-                  )}
-                </button>
-              )}
+                  </button>
+                );
+              })()}
 
               {(onStretchCuesTempo || onShiftCuesOffset) && cues.length > 0 && (
-                <div className="grid grid-cols-4 gap-1">
-                  {onStretchCuesTempo && (
+                <div className={`grid gap-1 ${hasCustomVoiceAudio ? 'grid-cols-2' : 'grid-cols-4'}`}>
+                  {!hasCustomVoiceAudio && onStretchCuesTempo && (
                     <>
                       <button
                         type="button"
@@ -2694,18 +2702,18 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => onShiftCuesOffset(-0.2)}
-                        title="Dịch toàn bộ chữ sớm hơn 0.2s"
+                        title="Dịch tinh toàn bộ chữ sớm hơn 0.2s (giữ nguyên độ dài khớp Audio)"
                         className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
                       >
-                        -0.2s
+                        Dịch -0.2s
                       </button>
                       <button
                         type="button"
                         onClick={() => onShiftCuesOffset(0.2)}
-                        title="Dịch toàn bộ chữ trễ hơn 0.2s"
+                        title="Dịch tinh toàn bộ chữ trễ hơn 0.2s (giữ nguyên độ dài khớp Audio)"
                         className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
                       >
-                        +0.2s
+                        Dịch +0.2s
                       </button>
                     </>
                   )}

@@ -98,9 +98,7 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
 }) => {
   const [mode, setMode] = useState<EditorMode>('script');
   const [scriptTimingMode, setScriptTimingMode] = useState<'auto_by_cues' | 'fit_voice_audio'>(() =>
-    hasCustomVoiceAudio && durationSettings?.timingMode === 'fit_voice_audio'
-      ? 'fit_voice_audio'
-      : 'auto_by_cues'
+    hasCustomVoiceAudio ? 'fit_voice_audio' : 'auto_by_cues'
   );
   const [chipMode, setChipMode] = useState<ChipActionMode>('bracket');
   const [scriptText, setScriptText] = useState(() => cuesToScriptText(cues));
@@ -1064,7 +1062,7 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
                         : 'bg-[#171A21] border-white/10 text-[#9BA3B4] hover:text-white'
                     }`}
                   >
-                    Tự cân theo độ dài từng câu
+                    {hasCustomVoiceAudio ? 'Ước lượng riêng (không theo Audio)' : 'Ước lượng theo độ dài câu'}
                   </button>
                   <button
                     type="button"
@@ -1075,8 +1073,10 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
                         : 'bg-[#171A21] border-white/10 text-[#9BA3B4] hover:text-white'
                     }`}
                   >
-                    Ép khớp {hasCustomVoiceAudio ? audioName : 'Audio mẫu'} (
-                    {formatTimecodeShort(audioDurationSec)})
+                    {hasCustomVoiceAudio
+                      ? `Cân chữ theo Audio: ${audioName}`
+                      : 'Khớp Audio mẫu'}{' '}
+                    ({formatTimecodeShort(audioDurationSec)})
                   </button>
                   {onOpenProjectSettings && (
                     <button

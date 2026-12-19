@@ -25,6 +25,7 @@ interface TimelineDockProps {
   onSyncCuesWithAudio?: () => void;
   audioSyncNeedsSync?: boolean;
   justSyncedAudio?: boolean;
+  hasCustomVoiceAudio?: boolean;
   timingMode?: ProjectTimingMode;
   className?: string;
 }
@@ -43,6 +44,7 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
   onSyncCuesWithAudio,
   audioSyncNeedsSync = false,
   justSyncedAudio = false,
+  hasCustomVoiceAudio = false,
   timingMode = 'auto_by_cues',
   className = '',
   khoaDuAn,
@@ -462,39 +464,42 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
                 <span>Gộp câu sau</span>
               </button>
             )}
-            {onSyncCuesWithAudio && cues.length > 0 && (
-              <button
-                type="button"
-                onClick={onSyncCuesWithAudio}
-                title={
-                  timingMode === 'auto_by_cues'
-                    ? 'Cân lại thời lượng hiển thị từng câu theo tốc độ đọc trong Cài đặt Dự án'
-                    : 'Đồng bộ toàn bộ chữ và timing khớp với tốc độ và độ dài Audio hiện tại'
-                }
-                className={`px-2 py-1 rounded border flex items-center gap-1 cursor-pointer transition-colors ${
-                  justSyncedAudio
-                    ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
-                    : timingMode !== 'auto_by_cues' && audioSyncNeedsSync
-                    ? 'bg-[#38BDF8]/18 hover:bg-[#38BDF8]/28 border-[#38BDF8]/60 text-[#E0F2FE]'
-                    : 'bg-[#171A21] hover:bg-[#222735] border-white/10 text-[#E2E5EC]'
-                }`}
-              >
-                {justSyncedAudio ? (
-                  <Check className="w-3 h-3 text-[#34D399]" />
-                ) : (
-                  <RefreshCw className="w-3 h-3 text-[#38BDF8]" />
-                )}
-                <span>
-                  {justSyncedAudio
-                    ? timingMode === 'auto_by_cues'
-                      ? 'Đã cân nhịp câu'
-                      : 'Đã khớp Audio'
-                    : timingMode === 'auto_by_cues'
-                    ? 'Cân nhịp các câu'
-                    : 'Đồng bộ chữ & Audio'}
-                </span>
-              </button>
-            )}
+            {onSyncCuesWithAudio && cues.length > 0 && (() => {
+              const isAudioSynced = hasCustomVoiceAudio || timingMode !== 'auto_by_cues';
+              return (
+                <button
+                  type="button"
+                  onClick={onSyncCuesWithAudio}
+                  title={
+                    isAudioSynced
+                      ? 'Luôn lấy Audio làm chuẩn để căn chữ và word-timing khớp theo giọng đọc'
+                      : 'Chưa có Audio giọng nói — tạm ước lượng thời lượng từng câu theo độ dài chữ'
+                  }
+                  className={`px-2 py-1 rounded border flex items-center gap-1 cursor-pointer transition-colors ${
+                    justSyncedAudio
+                      ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
+                      : isAudioSynced && audioSyncNeedsSync
+                      ? 'bg-[#38BDF8]/18 hover:bg-[#38BDF8]/28 border-[#38BDF8]/60 text-[#E0F2FE]'
+                      : 'bg-[#171A21] hover:bg-[#222735] border-white/10 text-[#E2E5EC]'
+                  }`}
+                >
+                  {justSyncedAudio ? (
+                    <Check className="w-3 h-3 text-[#34D399]" />
+                  ) : (
+                    <RefreshCw className="w-3 h-3 text-[#38BDF8]" />
+                  )}
+                  <span>
+                    {justSyncedAudio
+                      ? isAudioSynced
+                        ? 'Đã cân chữ khớp Audio'
+                        : 'Đã ước lượng nhịp chữ'
+                      : isAudioSynced
+                      ? 'Đồng bộ chữ theo Audio'
+                      : 'Ước lượng nhịp từ chữ'}
+                  </span>
+                </button>
+              );
+            })()}
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <span className="text-[10px] text-[#7C8496] hidden xl:inline mr-1">

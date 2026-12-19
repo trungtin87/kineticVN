@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { AiDirectorHttpError, runAiDirector } from './server/aiDirector';
+import { synthesizeWithVieNeu, VieNeuHttpError } from './server/vieneuTts';
 import { AiDirectorCueInput, AiDirectorRequestOptions } from './src/types/aiDirector';
 
 const PORT = 3000;
@@ -985,6 +986,25 @@ with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
       if (!res.headersSent) {
         res.status(500).json({ error: message });
       }
+    }
+  });
+
+  // 6. Proxy safe VieNeu-TTS v3 Turbo synthesis (48 kHz Vietnamese studio voices)
+  app.post('/api/tts/vieneu', express.json({ limit: '64kb' }), async (req, res) => {
+    try {
+      const { text, voice } = (req.body ?? {}) as { text?: unknown; voice?: unknown };
+      const { wavBuffer, contentType } = await synthesizeWithVieNeu({ text, voice });
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Content-Length', String(wavBuffer.length));
+      res.status(200).send(wavBuffer);
+    } catch (err) {
+      if (err instanceof VieNeuHttpError) {
+        res.status(err.status).json({ error: err.message });
+        return;
+      }
+      const message = err instanceof Error ? err.message : 'Lỗi kết nối VieNeu-TTS.';
+      res.status(502).json({ error: message });
     }
   });
 
