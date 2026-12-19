@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { useHopThoai } from '../hooks/useHopThoai';
 import {
   AlignLeft,
+  AudioLines,
   Braces,
   ChevronDown,
   ChevronLeft,
@@ -65,6 +66,7 @@ interface ImportSrtModalProps {
   emphasisTemplate?: WordStyleOverride;
   onClose: () => void;
   onOpenProjectSettings?: () => void;
+  onOpenWasmTts?: () => void;
   onImportCues: (cues: SubtitleCue[]) => void;
   onImportSrtText: (srtText: string) => void;
   onImportWordJson?: (jsonText: string) => void;
@@ -87,6 +89,7 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
   emphasisTemplate,
   onClose,
   onOpenProjectSettings,
+  onOpenWasmTts,
   onImportCues,
   onImportSrtText,
   onImportWordJson,
@@ -1325,6 +1328,20 @@ export const ImportSrtModal: React.FC<ImportSrtModalProps> = ({
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
+              {onOpenWasmTts && cues.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenWasmTts();
+                  }}
+                  title="Tạo giọng đọc Audio AI trực tiếp từ phụ đề hiện tại"
+                  className="hidden sm:flex px-3 py-2 text-xs font-medium text-[#FFAE90] hover:text-white bg-[#FF5A1F]/12 hover:bg-[#FF5A1F]/22 border border-[#FF5A1F]/35 rounded-md cursor-pointer items-center gap-1.5 whitespace-nowrap"
+                >
+                  <AudioLines className="w-3.5 h-3.5 text-[#FF8C66]" />
+                  <span>Tạo Audio AI</span>
+                </button>
+              )}
               {mode === 'storyboard' && storyboardResult && storyboardResult.cues.length > 0 && (
                 <button
                   type="button"

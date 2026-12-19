@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AudioLines,
   Check,
   Combine,
   Download,
@@ -49,6 +50,7 @@ interface CueListPanelProps {
   onExportSrt?: () => void;
   onOpenImport: () => void;
   onOpenAiDirector?: () => void;
+  onOpenWasmTts?: () => void;
   onQuickUploadSrt: (file: File) => void;
   onQuickUploadAudio: (file: File) => void;
   className?: string;
@@ -82,6 +84,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
   onExportSrt,
   onOpenImport,
   onOpenAiDirector,
+  onOpenWasmTts,
   onQuickUploadSrt,
   onQuickUploadAudio,
   className = '',
@@ -167,6 +170,23 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
             />
           </label>
         </div>
+
+        {onOpenWasmTts && (
+          <button
+            type="button"
+            onClick={onOpenWasmTts}
+            title="Chuyển toàn bộ câu phụ đề SRT thành giọng đọc Audio ngay trên máy bằng AI WebAssembly (hỗ trợ ngoại tuyến sau lần tải đầu)"
+            className="w-full py-1.5 px-2.5 rounded-md bg-gradient-to-r from-[#FF5A1F]/16 to-[#38BDF8]/12 hover:from-[#FF5A1F]/24 hover:to-[#38BDF8]/20 border border-[#FF5A1F]/35 text-[11px] font-semibold text-[#F4F5F7] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-1.5 truncate">
+              <AudioLines className="w-3.5 h-3.5 text-[#FF8C66] shrink-0" />
+              <span className="truncate">Tạo Audio AI từ SRT</span>
+            </span>
+            <span className="text-[10px] font-medium px-1.5 py-px rounded bg-black/30 text-[#7DD3FC] shrink-0">
+              WASM
+            </span>
+          </button>
+        )}
 
         <div className="flex items-center justify-between gap-2 text-[11px] text-[#8E95A5] pt-0.5">
           <span

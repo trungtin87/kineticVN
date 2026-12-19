@@ -63,6 +63,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,wasm}'],
+          globIgnores: ['**/ort-wasm-*.wasm'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           clientsClaim: true,
@@ -107,6 +108,20 @@ export default defineConfig(() => {
               handler: 'CacheFirst',
               options: {
                 cacheName: 'kinetik-ffmpeg-core-v1',
+                expiration: {
+                  maxEntries: 12,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /(?:ort-wasm.*\.wasm|onnxruntime-web\/.*)/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'kinetik-onnx-wasm-v1',
                 expiration: {
                   maxEntries: 12,
                   maxAgeSeconds: 60 * 60 * 24 * 365,

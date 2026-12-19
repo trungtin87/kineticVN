@@ -13,7 +13,8 @@ import { ProjectSettingsModal } from './components/ProjectSettingsModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { StyleTemplatesModal } from './components/StyleTemplatesModal';
 import { TimelineDock } from './components/TimelineDock';
-import { InspectorTab, TopBar } from './components/TopBar';
+import { TopBar, InspectorTab } from './components/TopBar';
+import { WasmTtsModal } from './components/WasmTtsModal';
 import { useKichThuocPanel } from './hooks/useKichThuocPanel';
 import { khoThoiGian } from './utils/khoThoiGian';
 import { AiDirectorRequestOptions, AiDirectorResult } from './types/aiDirector';
@@ -171,6 +172,7 @@ export default function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [aiDirectorOpen, setAiDirectorOpen] = useState(false);
+  const [wasmTtsOpen, setWasmTtsOpen] = useState(false);
   const [offlineModalOpen, setOfflineModalOpen] = useState(false);
   const [projectSettingsOpen, setProjectSettingsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -1067,6 +1069,44 @@ export default function App() {
     }));
   };
 
+  const handleApplyWasmTtsAudio = (
+    wavFile: File,
+    displayName: string,
+    syncedCues: SubtitleCue[],
+    nextVoiceRate: number,
+    switchToFitAudioMode: boolean
+  ) => {
+    setIsPlaying(false);
+    ensurePersistOnce();
+    voicePlaybackRateRef.current = nextVoiceRate;
+    loadAudioBlob(wavFile, displayName);
+    setProject((p) => ({
+      ...p,
+      cues: syncedCues,
+      background: {
+        ...p.background,
+        voicePlaybackRate: nextVoiceRate,
+      },
+      durationSettings: switchToFitAudioMode
+        ? {
+            ...DEFAULT_DURATION_SETTINGS,
+            ...p.durationSettings,
+            timingMode: 'fit_voice_audio',
+          }
+        : p.durationSettings,
+    }));
+    if (syncedCues[0]) {
+      setSelectedCueId(syncedCues[0].id);
+      khoThoiGian.dat(syncedCues[0].startSec + 0.05);
+      setCurrentTimeSec(syncedCues[0].startSec + 0.05);
+    }
+    if (syncBadgeTimerRef.current) window.clearTimeout(syncBadgeTimerRef.current);
+    setJustSyncedAudio(true);
+    syncBadgeTimerRef.current = window.setTimeout(() => {
+      setJustSyncedAudio(false);
+    }, 2400);
+  };
+
   const handleUploadBgVideo = (file: File) => {
     ensurePersistOnce();
     attachBgVideoFile(file, file.name);
@@ -1953,6 +1993,9 @@ export default function App() {
         } else if (aiDirectorOpen) {
           e.preventDefault();
           setAiDirectorOpen(false);
+        } else if (wasmTtsOpen) {
+          e.preventDefault();
+          setWasmTtsOpen(false);
         } else if (templatesOpen) {
           e.preventDefault();
           setTemplatesOpen(false);
@@ -1999,6 +2042,7 @@ export default function App() {
           !exportOpen &&
           !templatesOpen &&
           !aiDirectorOpen &&
+          !wasmTtsOpen &&
           !offlineModalOpen &&
           !projectSettingsOpen
         ) {
@@ -2013,6 +2057,7 @@ export default function App() {
         shortcutsOpen ||
         templatesOpen ||
         aiDirectorOpen ||
+        wasmTtsOpen ||
         offlineModalOpen ||
         projectSettingsOpen
       )
@@ -2223,6 +2268,10 @@ export default function App() {
           onOpenAiDirector={() => {
             setIsPlaying(false);
             setAiDirectorOpen(true);
+          }}
+          onOpenWasmTts={() => {
+            setIsPlaying(false);
+            setWasmTtsOpen(true);
           }}
           onQuickUploadSrt={handleUploadSrtFile}
           onQuickUploadAudio={handleUploadAudioFile}
@@ -2561,6 +2610,10 @@ export default function App() {
           emphasisTemplate={resolveEmphasisTemplate(sharedEmphasisPreset, project.typography)}
           onClose={() => setImportOpen(false)}
           onOpenProjectSettings={() => setProjectSettingsOpen(true)}
+          onOpenWasmTts={() => {
+            setIsPlaying(false);
+            setWasmTtsOpen(true);
+          }}
           onImportCues={handleImportCues}
           onImportSrtText={handleImportSrtText}
           onImportWordJson={handleImportWordJson}
@@ -2605,6 +2658,15 @@ export default function App() {
         onUploadAudio={handleUploadAudioFile}
         onUploadSrtFile={handleUploadSrtFile}
         onApplyResult={handleApplyAiDirection}
+      />
+
+      <WasmTtsModal
+        isOpen={wasmTtsOpen}
+        projectName={project.name}
+        cues={project.cues}
+        selectedCueId={selectedCueId}
+        onClose={() => setWasmTtsOpen(false)}
+        onApplyAudio={handleApplyWasmTtsAudio}
       />
 
       <ProjectSettingsModal
