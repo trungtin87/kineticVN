@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useThoiGianMuot } from '../utils/khoThoiGian';
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Crosshair,
@@ -8,6 +9,7 @@ import {
   Grid,
   Maximize2,
   Minimize2,
+  MoreHorizontal,
   Move,
   Pause,
   Play,
@@ -113,6 +115,10 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   const [fullscreenGuides, setFullscreenGuides] = useState(false);
   const [hudVisible, setHudVisible] = useState(true);
   const [nativeFsActive, setNativeFsActive] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [transportWidth, setTransportWidth] = useState(720);
+  const transportRef = useRef<HTMLDivElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
 
   const showGuides = controlledShowGuides !== undefined ? controlledShowGuides : localShowGuides;
   const effectiveShowGuides = isFullscreen ? fullscreenGuides : showGuides;
@@ -228,16 +234,55 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
     return () => ro.disconnect();
   }, [isFullscreen]);
 
-  // Compute fitted display box inside available center stage
+  // Observe transport bar width so secondary controls auto-collapse into "..." menu
+  useEffect(() => {
+    const el = transportRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setTransportWidth(w);
+    };
+    update();
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0) {
+          setTransportWidth(entry.contentRect.width);
+        }
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isFullscreen]);
+
+  // Close overflow "..." menu on outside click or Escape
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [moreMenuOpen]);
+
+  // Compute fitted display box strictly inside available center stage (never overflows controls)
   const pad = isFullscreen
     ? containerSize.w < 500
       ? 4
       : 16
-    : containerSize.w < 500
-    ? 12
-    : 28;
-  const availW = Math.max(180, containerSize.w - pad * 2);
-  const availH = Math.max(120, containerSize.h - pad * 2);
+    : containerSize.w < 500 || containerSize.h < 280
+    ? 8
+    : 20;
+  const availW = Math.max(40, containerSize.w - pad * 2);
+  const availH = Math.max(40, containerSize.h - pad * 2);
   let displayW = availW;
   let displayH = displayW / aspect.ratio;
   if (displayH > availH) {
@@ -490,8 +535,8 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
       }
       className={
         isFullscreen
-          ? 'fixed inset-0 z-50 bg-[#050608] w-screen h-[100dvh] flex flex-col select-none'
-          : 'h-[38vh] min-h-[235px] lg:h-auto lg:flex-1 bg-[#0B0C0F] flex flex-col min-w-0 shrink-0 lg:shrink border-b lg:border-b-0 border-white/8'
+          ? 'fixed inset-0 z-50 bg-[#050608] w-screen h-[100dvh] flex flex-col overflow-hidden select-none'
+          : 'flex-1 min-h-0 min-w-0 overflow-hidden bg-[#0B0C0F] flex flex-col'
       }
     >
       {/* Canvas Stage */}
@@ -848,134 +893,274 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
         </div>
       )}
 
-      {/* Docked Transport Bar */}
-      {!isFullscreen && (
-        <div className="h-12 px-2 sm:px-3 lg:px-4 bg-[#111318] border-t border-white/8 flex items-center justify-between gap-1 sm:gap-2 lg:gap-4 shrink-0 min-w-0">
-          <div className="flex items-center gap-1 lg:gap-2 font-mono-tabular text-[11px] lg:text-xs shrink-0">
-            <span className="text-[#F4F5F7] font-semibold">
-              {formatTimecodeShort(currentTimeSec)}
-            </span>
-            <span className="hidden sm:inline text-[#8B93A3]">/</span>
-            <span className="hidden sm:inline text-[#8E95A5]">
-              {formatTimecodeShort(totalDurationSec)}
-            </span>
-          </div>
+      {/* Docked Transport Bar (never clipped; secondary actions auto-collapse into "..." menu) */}
+      {!isFullscreen && (() => {
+        const collapseSecondary = transportWidth < (isVerticalRatio ? 600 : 480);
+        const compactGuidesLabel = transportWidth < 370;
+        const showTotalTime = transportWidth >= 340;
+        const showSocialLabels = transportWidth >= 720;
 
-          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => onStepFrame(-1)}
-              title="Lùi 1 frame"
-              className="min-h-[36px] min-w-[32px] sm:min-h-[40px] sm:min-w-[40px] flex items-center justify-center text-[#9BA3B4] hover:text-[#F4F5F7] hover:bg-white/5 rounded-md transition-colors cursor-pointer"
-            >
-              <SkipBack className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={onTogglePlay}
-              title="Phát / Tạm dừng (Space)"
-              className="w-9 h-8 sm:w-10 sm:h-9 bg-[#FF5A1F] hover:bg-[#E84D14] text-white rounded-md flex items-center justify-center transition-colors cursor-pointer"
-            >
-              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onStepFrame(1)}
-              title="Tới 1 frame"
-              className="min-h-[36px] min-w-[32px] sm:min-h-[40px] sm:min-w-[40px] flex items-center justify-center text-[#9BA3B4] hover:text-[#F4F5F7] hover:bg-white/5 rounded-md transition-colors cursor-pointer"
-            >
-              <SkipForward className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-0.5 sm:gap-1 min-w-0">
-            {isVerticalRatio && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleCenterTikTokSafeZone}
-                  title="Định tâm chữ vào giữa vùng an toàn TikTok (T)"
-                  className="px-1.5 sm:px-2 min-h-[34px] sm:min-h-[36px] text-xs font-medium rounded-md flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap bg-[#38BDF8]/12 hover:bg-[#38BDF8]/22 text-[#38BDF8] border border-[#38BDF8]/30"
-                >
-                  <Crosshair className="w-3.5 h-3.5" />
-                  <span className="hidden xl:inline">Tâm Safe</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!showGuides) toggleGuides();
-                    setShowSocialSafe((v) => !v);
-                  }}
-                  title="Hiện vùng bị che bởi nút TikTok / Reels / Shorts"
-                  className={`px-1.5 sm:px-2 min-h-[34px] sm:min-h-[36px] text-xs font-medium rounded-md flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
-                    showGuides && showSocialSafe
-                      ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                      : 'text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5'
-                  }`}
-                >
-                  <ShieldAlert className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline">TikTok Safe</span>
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={toggleGuides}
-              title="Bật/tắt khung lưới an toàn (G)"
-              className={`px-1.5 sm:px-2 lg:px-2.5 min-h-[34px] sm:min-h-[36px] text-xs font-medium rounded-md flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                showGuides
-                  ? 'bg-white/10 text-[#F4F5F7]'
-                  : 'text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5'
-              }`}
-            >
-              <Grid className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Lưới an toàn</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleLoop}
-              title="Lặp lại (L)"
-              className={`min-h-[34px] min-w-[30px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-md transition-colors cursor-pointer ${
-                isLooping
-                  ? 'bg-white/10 text-[#FF5A1F]'
-                  : 'text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5'
-              }`}
-            >
-              <Repeat className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleMute}
-              title={isMuted ? 'Bật tiếng (M)' : 'Tắt tiếng (M)'}
-              className="min-h-[34px] min-w-[30px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5 rounded-md transition-colors cursor-pointer"
-            >
-              {isMuted ? (
-                <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-400" />
-              ) : (
-                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+        return (
+          <div
+            ref={transportRef}
+            className="h-11 md:h-12 px-2 sm:px-3 md:px-4 bg-[#111318] border-t border-white/8 flex items-center justify-between gap-1.5 sm:gap-2 shrink-0 min-w-0 relative"
+          >
+            {/* Timecode */}
+            <div className="flex items-center gap-1 font-mono-tabular text-[11px] md:text-xs shrink-0">
+              <span className="text-[#F4F5F7] font-semibold">
+                {formatTimecodeShort(currentTimeSec)}
+              </span>
+              {showTotalTime && (
+                <>
+                  <span className="text-[#8B93A3]">/</span>
+                  <span className="text-[#8E95A5]">
+                    {formatTimecodeShort(totalDurationSec)}
+                  </span>
+                </>
               )}
-            </button>
+            </div>
 
-            {onToggleFullscreen && (
+            {/* Playback Cluster */}
+            <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
               <button
                 type="button"
-                onClick={onToggleFullscreen}
-                title="Xem toàn màn hình tối ưu (F hoặc chạm đúp)"
-                aria-label="Xem toàn màn hình"
-                className="min-h-[34px] min-w-[32px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center text-[#D5D9E2] hover:text-white bg-white/8 hover:bg-white/15 rounded-md transition-colors cursor-pointer shrink-0"
+                onClick={() => onStepFrame(-1)}
+                title="Lùi 1 frame"
+                aria-label="Lùi 1 frame"
+                className="min-h-[34px] min-w-[30px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center text-[#9BA3B4] hover:text-[#F4F5F7] hover:bg-white/5 rounded-md transition-colors cursor-pointer"
               >
-                <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <SkipBack className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={onTogglePlay}
+                title="Phát / Tạm dừng (Space)"
+                aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
+                className="w-9 h-8 sm:w-10 sm:h-8 bg-[#FF5A1F] hover:bg-[#E84D14] text-white rounded-md flex items-center justify-center transition-colors cursor-pointer"
+              >
+                {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onStepFrame(1)}
+                title="Tới 1 frame"
+                aria-label="Tới 1 frame"
+                className="min-h-[34px] min-w-[30px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center text-[#9BA3B4] hover:text-[#F4F5F7] hover:bg-white/5 rounded-md transition-colors cursor-pointer"
+              >
+                <SkipForward className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              </button>
+            </div>
+
+            {/* Guides + Secondary Controls / Overflow "..." Menu + Fullscreen */}
+            <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+              {!collapseSecondary && isVerticalRatio && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleCenterTikTokSafeZone}
+                    title="Định tâm chữ vào giữa vùng an toàn TikTok (T)"
+                    className="px-2 min-h-[34px] text-xs font-medium rounded-md flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap bg-[#38BDF8]/12 hover:bg-[#38BDF8]/22 text-[#38BDF8] border border-[#38BDF8]/30"
+                  >
+                    <Crosshair className="w-3.5 h-3.5" />
+                    {showSocialLabels && <span>Tâm Safe</span>}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!showGuides) toggleGuides();
+                      setShowSocialSafe((v) => !v);
+                    }}
+                    title="Hiện vùng bị che bởi nút TikTok / Reels / Shorts"
+                    className={`px-2 min-h-[34px] text-xs font-medium rounded-md flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                      showGuides && showSocialSafe
+                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                        : 'text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5'
+                    }`}
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    {showSocialLabels && <span>TikTok Safe</span>}
+                  </button>
+                </>
+              )}
+
+              {/* Always-visible Safe Grid ("Lưới an toàn") button */}
+              <button
+                type="button"
+                onClick={toggleGuides}
+                title="Bật/tắt khung lưới an toàn (G)"
+                aria-label="Lưới an toàn"
+                aria-pressed={showGuides}
+                className={`px-2 min-h-[34px] text-xs font-medium rounded-md flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap border ${
+                  showGuides
+                    ? 'bg-white/10 border-white/15 text-[#F4F5F7]'
+                    : 'border-transparent text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5'
+                }`}
+              >
+                <Grid className="w-3.5 h-3.5 shrink-0" />
+                {!compactGuidesLabel && <span>Lưới an toàn</span>}
+              </button>
+
+              {!collapseSecondary ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onToggleLoop}
+                    title="Lặp lại (L)"
+                    aria-label="Lặp lại"
+                    aria-pressed={isLooping}
+                    className={`min-h-[34px] min-w-[34px] flex items-center justify-center rounded-md transition-colors cursor-pointer ${
+                      isLooping
+                        ? 'bg-white/10 text-[#FF5A1F]'
+                        : 'text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5'
+                    }`}
+                  >
+                    <Repeat className="w-3.5 h-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onToggleMute}
+                    title={isMuted ? 'Bật tiếng (M)' : 'Tắt tiếng (M)'}
+                    aria-label={isMuted ? 'Bật tiếng' : 'Tắt tiếng'}
+                    aria-pressed={isMuted}
+                    className="min-h-[34px] min-w-[34px] flex items-center justify-center text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5 rounded-md transition-colors cursor-pointer"
+                  >
+                    {isMuted ? (
+                      <VolumeX className="w-3.5 h-3.5 text-red-400" />
+                    ) : (
+                      <Volume2 className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </>
+              ) : (
+                <div ref={moreMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setMoreMenuOpen((v) => !v)}
+                    title="Thêm điều khiển phát & vùng an toàn"
+                    aria-label="Thêm tùy chọn điều khiển"
+                    aria-expanded={moreMenuOpen}
+                    className={`min-h-[34px] min-w-[34px] flex items-center justify-center rounded-md border transition-colors cursor-pointer ${
+                      moreMenuOpen
+                        ? 'bg-[#1F2430] border-white/20 text-white'
+                        : 'border-transparent text-[#9BA3B4] hover:text-white hover:bg-white/6'
+                    }`}
+                  >
+                    <MoreHorizontal className="w-4 h-4" />
+                  </button>
+
+                  {moreMenuOpen && (
+                    <div className="absolute right-0 bottom-full mb-2 w-52 bg-[#161A22] border border-white/12 rounded-lg shadow-2xl p-1.5 z-40 space-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onToggleLoop();
+                          setMoreMenuOpen(false);
+                        }}
+                        className="w-full px-2.5 py-2 rounded-md text-xs text-[#E2E5EC] hover:bg-white/8 flex items-center justify-between cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Repeat className={`w-3.5 h-3.5 ${isLooping ? 'text-[#FF5A1F]' : 'text-[#8E95A5]'}`} />
+                          <span>Phát lặp lại (L)</span>
+                        </span>
+                        {isLooping && <Check className="w-3.5 h-3.5 text-[#FF5A1F]" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onToggleMute();
+                          setMoreMenuOpen(false);
+                        }}
+                        className="w-full px-2.5 py-2 rounded-md text-xs text-[#E2E5EC] hover:bg-white/8 flex items-center justify-between cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2">
+                          {isMuted ? (
+                            <VolumeX className="w-3.5 h-3.5 text-red-400" />
+                          ) : (
+                            <Volume2 className="w-3.5 h-3.5 text-[#8E95A5]" />
+                          )}
+                          <span>{isMuted ? 'Bật âm thanh (M)' : 'Tắt âm thanh (M)'}</span>
+                        </span>
+                        {isMuted && <Check className="w-3.5 h-3.5 text-red-400" />}
+                      </button>
+
+                      {isVerticalRatio && (
+                        <>
+                          <div className="h-px bg-white/8 my-1" />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleCenterTikTokSafeZone();
+                              setMoreMenuOpen(false);
+                            }}
+                            className="w-full px-2.5 py-2 rounded-md text-xs text-[#7DD3FC] hover:bg-white/8 flex items-center gap-2 cursor-pointer"
+                          >
+                            <Crosshair className="w-3.5 h-3.5 text-[#38BDF8]" />
+                            <span>Định tâm Safe Zone (T)</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!showGuides) toggleGuides();
+                              setShowSocialSafe((v) => !v);
+                              setMoreMenuOpen(false);
+                            }}
+                            className="w-full px-2.5 py-2 rounded-md text-xs text-[#E2E5EC] hover:bg-white/8 flex items-center justify-between cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2">
+                              <ShieldAlert
+                                className={`w-3.5 h-3.5 ${
+                                  showGuides && showSocialSafe ? 'text-rose-400' : 'text-[#8E95A5]'
+                                }`}
+                              />
+                              <span>Vùng che TikTok / Reels</span>
+                            </span>
+                            {showGuides && showSocialSafe && (
+                              <Check className="w-3.5 h-3.5 text-rose-400" />
+                            )}
+                          </button>
+                        </>
+                      )}
+
+                      <div className="h-px bg-white/8 my-1" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDragCueOnly((v) => !v);
+                          setMoreMenuOpen(false);
+                        }}
+                        className="w-full px-2.5 py-2 rounded-md text-xs text-[#E2E5EC] hover:bg-white/8 flex items-center justify-between cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Move className="w-3.5 h-3.5 text-[#FF5A1F]" />
+                          <span>Kéo: {dragCueOnly ? 'Riêng câu' : 'Toàn cục'}</span>
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {onToggleFullscreen && (
+                <button
+                  type="button"
+                  onClick={onToggleFullscreen}
+                  title="Xem toàn màn hình tối ưu (F hoặc chạm đúp)"
+                  aria-label="Xem toàn màn hình"
+                  className="min-h-[34px] min-w-[34px] flex items-center justify-center text-[#D5D9E2] hover:text-white bg-white/8 hover:bg-white/15 rounded-md transition-colors cursor-pointer shrink-0"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </section>
   );
 };

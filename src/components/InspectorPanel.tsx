@@ -4,11 +4,11 @@ import {
   AlignLeft,
   AlignRight,
   BookmarkCheck,
+  Captions,
   Check,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Combine,
   Crosshair,
   Film,
   Gauge,
@@ -17,8 +17,9 @@ import {
   Layers,
   Music,
   Palette,
+  PanelRightClose,
+  PanelRightOpen,
   Play,
-  RefreshCw,
   RotateCcw,
   Scissors,
   Sparkles,
@@ -90,6 +91,7 @@ import {
   StyleTemplate,
   StyleTemplateCategory,
 } from '../utils/styleTemplates';
+import { CueListPanel } from './CueListPanel';
 import { InspectorTab } from './TopBar';
 
 interface InspectorPanelProps {
@@ -145,6 +147,25 @@ interface InspectorPanelProps {
   onClearBgVideo: () => void;
   onUploadBgAudio?: (file: File) => void;
   onClearBgAudio?: () => void;
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
+  onCloseMobileDrawer?: () => void;
+  audioName?: string | null;
+  audioDurationSec?: number;
+  onOpenProjectSettings?: () => void;
+  onSelectCue?: (cueId: string, seek?: boolean) => void;
+  onQuickToggleWord?: (cueId: string, wordIdx: number) => void;
+  onAddCue?: () => void;
+  onDeleteCue?: (cueId: string) => void;
+  onExportSrt?: () => void;
+  onOpenImport?: () => void;
+  onOpenWasmTts?: () => void;
+  onQuickUploadSrt?: (file: File) => void;
+  onQuickUploadAudio?: (file: File) => void;
+  quickEmphasizeMode?: boolean;
+  onToggleQuickEmphasizeMode?: () => void;
+  subtitleQuery?: string;
+  onSubtitleQueryChange?: (q: string) => void;
   className?: string;
 }
 
@@ -159,6 +180,17 @@ const EMPHASIS_SWATCHES = [
 ];
 
 const EMPHASIS_STYLES = EMPHASIS_STYLE_PRESETS;
+
+const POPULAR_EMPHASIS_IDS = new Set<EmphasisStyle>([
+  'color',
+  'scaleColor',
+  'highlightBox',
+  'underlineSweep',
+  'glow',
+  'outlineBadge',
+  'markerHighlight',
+  'pillSolid',
+]);
 
 const EMPHASIS_CATEGORIES: { id: 'ALL' | EmphasisCategory; label: string }[] = [
   { id: 'ALL', label: 'Tất cả' },
@@ -233,9 +265,30 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onClearBgVideo,
   onUploadBgAudio,
   onClearBgAudio,
+  isCollapsed = false,
+  onToggleCollapse,
+  onCloseMobileDrawer,
+  audioName = null,
+  audioDurationSec = 0,
+  onOpenProjectSettings,
+  onSelectCue,
+  onQuickToggleWord,
+  onAddCue,
+  onDeleteCue,
+  onExportSrt,
+  onOpenImport,
+  onOpenWasmTts,
+  onQuickUploadSrt,
+  onQuickUploadAudio,
+  quickEmphasizeMode,
+  onToggleQuickEmphasizeMode,
+  subtitleQuery,
+  onSubtitleQueryChange,
   className = '',
 }) => {
   const [activeWordIdx, setActiveWordIdx] = useState<number | null>(null);
+  const [cueSubTab, setCueSubTab] = useState<'basic' | 'advanced'>('basic');
+  const [showAllEmphasisStyles, setShowAllEmphasisStyles] = useState(false);
   const [showWordTimings, setShowWordTimings] = useState(false);
   const [showGapSplitBar, setShowGapSplitBar] = useState(false);
   const [textSelection, setTextSelection] = useState<{ start: number; end: number } | null>(null);
@@ -473,53 +526,209 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     }
   };
 
+  const handleRailTabClick = (tab: InspectorTab) => {
+    onTabChange(tab);
+    if (isCollapsed && onToggleCollapse) {
+      onToggleCollapse();
+    }
+  };
+
+  if (isCollapsed) {
+    const railItems: {
+      id: InspectorTab;
+      label: string;
+      icon: React.ReactNode;
+      badge?: number;
+    }[] = [
+      {
+        id: 'subtitles',
+        label: 'Lời phụ đề',
+        icon: <Captions className="w-4 h-4" />,
+        badge: cues.length > 0 ? cues.length : undefined,
+      },
+      {
+        id: 'cue',
+        label: 'Câu & Từ',
+        icon: <Wand2 className="w-4 h-4" />,
+      },
+      {
+        id: 'typography',
+        label: 'Font & Motion',
+        icon: <Type className="w-4 h-4" />,
+      },
+      {
+        id: 'background',
+        label: 'Nền động',
+        icon: <Layers className="w-4 h-4" />,
+      },
+    ];
+
+    return (
+      <aside
+        aria-label="Thanh thu gọn panel bên phải"
+        className={`hidden md:flex w-11 bg-[#111318] border-l border-white/8 flex-col items-center py-2 gap-1.5 shrink-0 ${className}`}
+      >
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            title="Mở rộng panel bên phải (Ctrl+B / P)"
+            aria-label="Mở rộng panel bên phải"
+            className="w-8 h-8 flex items-center justify-center rounded-md text-[#9BA3B4] hover:text-white hover:bg-white/8 transition-colors cursor-pointer mb-1"
+          >
+            <PanelRightOpen className="w-4 h-4" />
+          </button>
+        )}
+
+        <div className="w-5 h-px bg-white/10 mb-0.5" aria-hidden="true" />
+
+        {railItems.map((item) => {
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleRailTabClick(item.id)}
+              title={`Mở tab ${item.label}`}
+              aria-label={`Mở tab ${item.label}`}
+              className={`relative w-8 h-8 flex items-center justify-center rounded-md transition-colors cursor-pointer ${
+                isActive
+                  ? 'bg-[#FF5A1F]/18 text-[#FF7A48] border border-[#FF5A1F]/35'
+                  : 'text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/6 border border-transparent'
+              }`}
+            >
+              {item.icon}
+              {item.badge !== undefined && (
+                <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#1F2430] border border-white/15 text-[8.5px] font-mono-tabular text-[#D5D9E2] flex items-center justify-center leading-none">
+                  {item.badge > 99 ? '99' : item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </aside>
+    );
+  }
+
   return (
     <aside
-      className={`w-full lg:w-[var(--rong-phai,368px)] lg:max-w-[42vw] bg-[#111318] lg:border-l border-white/8 flex flex-col shrink-0 min-h-0 ${className}`}
+      className={`w-full md:w-[var(--rong-phai,368px)] md:max-w-[46vw] bg-[#111318] md:border-l border-white/8 flex flex-col shrink-0 min-h-0 ${className}`}
     >
-      {/* Inspector Tab Switcher */}
-      <div className="p-2 border-b border-white/8 grid grid-cols-3 gap-1 bg-[#0E1015] shrink-0">
-        <button
-          type="button"
-          onClick={() => onTabChange('cue')}
-          className={`px-2 py-2 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-            activeTab === 'cue'
-              ? 'bg-[#1D212B] text-[#F4F5F7]'
-              : 'text-[#8E95A5] hover:text-[#F4F5F7]'
-          }`}
-        >
-          <Wand2 className="w-3.5 h-3.5" />
-          <span>Câu &amp; Từ</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onTabChange('typography')}
-          className={`px-2 py-2 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-            activeTab === 'typography'
-              ? 'bg-[#1D212B] text-[#F4F5F7]'
-              : 'text-[#8E95A5] hover:text-[#F4F5F7]'
-          }`}
-        >
-          <Type className="w-3.5 h-3.5" />
-          <span>Font &amp; Motion</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onTabChange('background')}
-          className={`px-2 py-2 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-            activeTab === 'background'
-              ? 'bg-[#1D212B] text-[#F4F5F7]'
-              : 'text-[#8E95A5] hover:text-[#F4F5F7]'
-          }`}
-        >
-          <Layers className="w-3.5 h-3.5" />
-          <span>Nền động</span>
-        </button>
+      {/* Inspector Tab Switcher (4 Unified Tabs + Collapse/Close Control) */}
+      <div className="p-1.5 border-b border-white/8 flex items-center gap-1 bg-[#0E1015] shrink-0">
+        <div className="flex-1 min-w-0 grid grid-cols-4 gap-0.5">
+          <button
+            type="button"
+            onClick={() => onTabChange('subtitles')}
+            title="Lời phụ đề & Nhập nhanh (phím 1)"
+            className={`px-1 py-1.5 text-[11px] font-medium rounded-md flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
+              activeTab === 'subtitles'
+                ? 'bg-[#1D212B] text-[#F4F5F7]'
+                : 'text-[#8E95A5] hover:text-[#F4F5F7]'
+            }`}
+          >
+            <Captions className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Phụ đề</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onTabChange('cue')}
+            title="Sửa Câu & Nhấn từ (phím 2)"
+            className={`px-1 py-1.5 text-[11px] font-medium rounded-md flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
+              activeTab === 'cue'
+                ? 'bg-[#1D212B] text-[#F4F5F7]'
+                : 'text-[#8E95A5] hover:text-[#F4F5F7]'
+            }`}
+          >
+            <Wand2 className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Câu &amp; Từ</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onTabChange('typography')}
+            title="Font & Motion (phím 3)"
+            className={`px-1 py-1.5 text-[11px] font-medium rounded-md flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
+              activeTab === 'typography'
+                ? 'bg-[#1D212B] text-[#F4F5F7]'
+                : 'text-[#8E95A5] hover:text-[#F4F5F7]'
+            }`}
+          >
+            <Type className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Font</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onTabChange('background')}
+            title="Nền động & Video (phím 4)"
+            className={`px-1 py-1.5 text-[11px] font-medium rounded-md flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
+              activeTab === 'background'
+                ? 'bg-[#1D212B] text-[#F4F5F7]'
+                : 'text-[#8E95A5] hover:text-[#F4F5F7]'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Nền</span>
+          </button>
+        </div>
+
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            title="Thu gọn thành thanh icon (Ctrl+B / P)"
+            aria-label="Thu gọn panel bên phải"
+            className="hidden md:flex w-7 h-7 items-center justify-center rounded-md text-[#8E95A5] hover:text-white hover:bg-white/8 transition-colors cursor-pointer shrink-0"
+          >
+            <PanelRightClose className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        {onCloseMobileDrawer && (
+          <button
+            type="button"
+            onClick={onCloseMobileDrawer}
+            title="Đóng bảng thuộc tính"
+            aria-label="Đóng bảng"
+            className="md:hidden w-7 h-7 flex items-center justify-center rounded-md text-[#9BA3B4] hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
-      {/* Scrollable Inspector Body */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-6 min-h-0">
-        {activeTab === 'cue' && (
+      {/* Unified Subtitles Tab (Embedded CueListPanel) */}
+      {activeTab === 'subtitles' ? (
+        <CueListPanel
+          embedded
+          cues={cues}
+          selectedCueId={selectedCue?.id ?? null}
+          currentTimeSec={currentTimeSec}
+          audioName={audioName}
+          hasCustomVoiceAudio={hasCustomVoiceAudio}
+          audioDurationSec={audioDurationSec || effectiveAudioDurationSec}
+          totalDurationSec={totalDurationSec}
+          timingMode={timingMode}
+          onOpenProjectSettings={onOpenProjectSettings}
+          voicePlaybackRate={voicePlaybackRate}
+          emphasisDefaultColor={typography.emphasisColor}
+          onSelectCue={onSelectCue || ((id) => onQuickSelectCue?.(id))}
+          onQuickToggleWord={onQuickToggleWord}
+          onAddCue={onAddCue || (() => {})}
+          onDeleteCue={onDeleteCue || (() => {})}
+          onExportSrt={onExportSrt}
+          onOpenImport={onOpenImport || (() => {})}
+          onOpenWasmTts={onOpenWasmTts}
+          onQuickUploadSrt={onQuickUploadSrt || (() => {})}
+          onQuickUploadAudio={onQuickUploadAudio || (() => {})}
+          quickEmphasizeMode={quickEmphasizeMode}
+          onToggleQuickEmphasizeMode={onToggleQuickEmphasizeMode}
+          query={subtitleQuery}
+          onQueryChange={onSubtitleQueryChange}
+        />
+      ) : (
+        /* Scrollable Inspector Body */
+        <div className="flex-1 overflow-y-auto p-4 space-y-6 min-h-0">
+          {activeTab === 'cue' && (
           <>
             {/* Quick Cue Switcher inside Câu & Từ so users never need to switch back to Phụ đề tab */}
             {cues.length > 0 && onQuickSelectCue && (() => {
@@ -598,1153 +807,1149 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </div>
             ) : (
               <>
-                {/* 1. Text & Line Breaks */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-semibold text-[#E2E5EC] truncate">
-                      Nội dung (Enter: xuống dòng · Shift+Enter: tách câu)
-                    </label>
-                    <span className="text-[11px] font-mono-tabular text-[#8E95A5] shrink-0">
-                      {(selectedCue.endSec - selectedCue.startSec).toFixed(2)}s
-                    </span>
-                  </div>
-
-                  <textarea
-                    ref={cueTextareaRef}
-                    rows={3}
-                    value={selectedCue.text}
-                    onChange={(e) => {
-                      const el = e.currentTarget;
-                      lastCueCursorRef.current = el.selectionStart ?? 0;
-                      onUpdateCue(selectedCue.id, { text: el.value });
-                      syncCueCursorFromEl(el);
-                    }}
-                    onSelect={(e) => syncCueCursorFromEl(e.currentTarget)}
-                    onClick={(e) => syncCueCursorFromEl(e.currentTarget)}
-                    onMouseUp={(e) => syncCueCursorFromEl(e.currentTarget)}
-                    onTouchEnd={(e) => {
-                      const el = e.currentTarget;
-                      syncCueCursorFromEl(el);
-                      window.requestAnimationFrame(() => syncCueCursorFromEl(el));
-                    }}
-                    onKeyUp={(e) => syncCueCursorFromEl(e.currentTarget)}
-                    onKeyDown={(e) => {
-                      if (
-                        e.key === 'Enter' &&
-                        e.shiftKey &&
-                        !e.ctrlKey &&
-                        !e.metaKey &&
-                        !e.altKey
-                      ) {
-                        e.preventDefault();
-                        const cursorPos =
-                          e.currentTarget.selectionStart ?? lastCueCursorRef.current;
-                        const liveSplit = getCueSplitPointFromCursor(
-                          e.currentTarget.value,
-                          cursorPos
-                        );
-                        if (
-                          onSplitCue &&
-                          liveSplit.canSplit &&
-                          selectedCue.endSec - selectedCue.startSec >= 0.24
-                        ) {
-                          pendingCueCursorRef.current = 0;
-                          setCueCursorBump((v) => v + 1);
-                          onSplitCue(selectedCue.id, liveSplit.splitWordCount);
-                        } else if (liveSplit.words.length >= 2) {
-                          moveCueCursorTo(liveSplit.snappedCursorPos);
-                        }
-                        return;
-                      }
-                      if (
-                        (e.ctrlKey || e.metaKey) &&
-                        (e.key.toLowerCase() === 'e' || e.key.toLowerCase() === 'b') &&
-                        selectedTextWordIndices.length > 0
-                      ) {
-                        e.preventDefault();
-                        applyRememberedEmphasisToIndices(selectedCue, selectedTextWordIndices);
-                      }
-                    }}
-                    className="w-full bg-[#171A21] border border-white/10 focus:border-[#FF5A1F] rounded-md p-2.5 text-sm text-[#F4F5F7] leading-relaxed focus:outline-none resize-y"
-                    placeholder="Nhập chữ, bôi đen cụm từ để nhấn nhanh, Enter để xuống dòng hoặc Shift+Enter để tách thành câu mới..."
-                  />
-
-                  {/* Cursor Split Control Bar (works smoothly on both phone touch & PC) */}
-                  {onSplitCue && cueSplitInfo && cueSplitInfo.words.length >= 2 && (
-                    <div className="p-2 bg-[#0E1015] border border-white/8 rounded-md space-y-1.5">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1 bg-[#171A21] border border-white/10 rounded overflow-hidden shrink-0">
-                          <button
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() =>
-                              moveCueCursorTo(
-                                stepCueWordBoundaryCursor(
-                                  selectedCue.text,
-                                  lastCueCursorRef.current,
-                                  -1
-                                )
-                              )
-                            }
-                            title="Dịch điểm ngắt sang từ trước"
-                            className="px-1.5 py-1 text-[11px] text-[#D5D9E2] hover:bg-[#222733] hover:text-white flex items-center gap-0.5 cursor-pointer border-r border-white/8"
-                          >
-                            <ChevronLeft className="w-3.5 h-3.5 text-[#38BDF8]" />
-                            <span>Từ</span>
-                          </button>
-                          <button
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() =>
-                              moveCueCursorTo(
-                                stepCueWordBoundaryCursor(
-                                  selectedCue.text,
-                                  lastCueCursorRef.current,
-                                  1
-                                )
-                              )
-                            }
-                            title="Dịch điểm ngắt sang từ sau"
-                            className="px-1.5 py-1 text-[11px] text-[#D5D9E2] hover:bg-[#222733] hover:text-white flex items-center gap-0.5 cursor-pointer"
-                          >
-                            <span>Từ</span>
-                            <ChevronRight className="w-3.5 h-3.5 text-[#38BDF8]" />
-                          </button>
-                        </div>
-
-                        <span className="text-[11px] truncate min-w-0 flex-1 text-center">
-                          {cueSplitInfo.canSplit ? (
-                            <span className="text-[#34D399]">
-                              «{cueSplitInfo.beforeWord}» ✂ «{cueSplitInfo.afterWord}»
-                            </span>
-                          ) : (
-                            <span className="text-[#8E95A5]">
-                              Bấm ◀/▶ Từ hoặc chạm giữa 2 từ
-                            </span>
-                          )}
-                        </span>
-
-                        <button
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => setShowGapSplitBar((v) => !v)}
-                          className={`px-2 py-1 text-[10.5px] font-medium rounded border cursor-pointer shrink-0 transition-colors ${
-                            showGapSplitBar
-                              ? 'bg-[#34D399]/20 border-[#34D399] text-[#34D399]'
-                              : 'bg-[#171A21] border-white/10 text-[#D5D9E2] hover:border-white/25'
-                          }`}
-                        >
-                          Chạm ✂
-                        </button>
-                      </div>
-
-                      {showGapSplitBar && (
-                        <div className="flex flex-nowrap overflow-x-auto items-center gap-1 pt-1 border-t border-white/6 pb-0.5">
-                          {cueSplitInfo.words.map((w, wIdx) => (
-                            <React.Fragment key={`${w.start}-${wIdx}`}>
-                              <button
-                                type="button"
-                                onMouseDown={(e) => e.preventDefault()}
-                                onClick={() =>
-                                  moveCueCursorTo(
-                                    wIdx < cueSplitInfo.words.length - 1
-                                      ? w.end
-                                      : cueSplitInfo.words[cueSplitInfo.words.length - 2].end
-                                  )
-                                }
-                                className="px-2 py-1 text-[11px] rounded bg-[#171A21] border border-white/10 text-[#D5D9E2] hover:border-white/30 whitespace-nowrap shrink-0 cursor-pointer"
-                              >
-                                {w.word}
-                              </button>
-                              {wIdx < cueSplitInfo.words.length - 1 && (
-                                <button
-                                  type="button"
-                                  disabled={selectedCue.endSec - selectedCue.startSec < 0.24}
-                                  onMouseDown={(e) => e.preventDefault()}
-                                  onClick={() => onSplitCue(selectedCue.id, wIdx + 1)}
-                                  title={`Tách câu ngay sau "${w.word}"`}
-                                  className={`px-1.5 py-1 rounded border text-[10.5px] flex items-center justify-center cursor-pointer disabled:opacity-35 shrink-0 transition-colors ${
-                                    cueSplitInfo.canSplit && cueSplitInfo.splitWordCount === wIdx + 1
-                                      ? 'bg-[#34D399] border-[#34D399] text-[#0B0C0F] font-bold'
-                                      : 'bg-[#16221E] border-[#34D399]/40 text-[#34D399] hover:bg-[#34D399] hover:text-[#0B0C0F]'
-                                  }`}
-                                >
-                                  <Scissors className="w-3 h-3" />
-                                </button>
-                              )}
-                            </React.Fragment>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {selectedTextWordIndices.length > 0 && (
-                    <div className="px-2.5 py-2 bg-[#1B1715] border border-[#FF5A1F]/45 rounded-md flex items-center justify-between gap-2">
+                {/* Progressive Disclosure Sub-tabs: Cơ bản / Nâng cao */}
+                {(() => {
+                  const hasAdvancedOverrides = Boolean(
+                    selectedCue.customPos ||
+                      selectedCue.customAnimation ||
+                      selectedCue.customFont ||
+                      selectedCue.customAlign ||
+                      selectedCue.customScale ||
+                      selectedCue.customTransition ||
+                      selectedCue.wordTimings
+                  );
+                  return (
+                    <div
+                      role="tablist"
+                      aria-label="Mức chỉnh sửa câu phụ đề"
+                      className="grid grid-cols-2 gap-1 p-1 bg-[#0E1015] border border-white/8 rounded-md"
+                    >
                       <button
                         type="button"
-                        onClick={() =>
-                          applyRememberedEmphasisToIndices(selectedCue, selectedTextWordIndices)
-                        }
-                        className="flex-1 flex items-center justify-center gap-1.5 py-1 px-2 bg-[#FF5A1F] hover:bg-[#FF7340] text-white text-[11px] font-semibold rounded cursor-pointer transition-colors"
-                      >
-                        <Highlighter className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          Nhấn nhanh {selectedTextWordIndices.length} từ đã bôi
-                        </span>
-                      </button>
-                      {selectedTextWordIndices.some((i) => selectedCue.wordStyles[i]?.emphasized) && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            clearEmphasisFromIndices(selectedCue, selectedTextWordIndices)
-                          }
-                          className="py-1 px-2 bg-[#171A21] hover:bg-[#232734] border border-white/15 text-[#D5D9E2] text-[11px] rounded cursor-pointer"
-                        >
-                          Bỏ nhấn
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-4 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateCue(selectedCue.id, { text: balanceTwoLines(selectedCue.text) })
-                      }
-                      className="px-2 py-1.5 bg-[#171A21] hover:bg-[#20242E] border border-white/8 rounded text-[11px] text-[#D5D9E2] cursor-pointer whitespace-nowrap"
-                    >
-                      2 dòng đều
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateCue(selectedCue.id, { text: autoWrapCueText(selectedCue.text, 2) })
-                      }
-                      className="px-2 py-1.5 bg-[#171A21] hover:bg-[#20242E] border border-white/8 rounded text-[11px] text-[#D5D9E2] cursor-pointer whitespace-nowrap"
-                    >
-                      2 từ/dòng
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateCue(selectedCue.id, { text: autoWrapCueText(selectedCue.text, 3) })
-                      }
-                      className="px-2 py-1.5 bg-[#171A21] hover:bg-[#20242E] border border-white/8 rounded text-[11px] text-[#D5D9E2] cursor-pointer whitespace-nowrap"
-                    >
-                      3 từ/dòng
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateCue(selectedCue.id, {
-                          text: selectedCue.text.replace(/\n+/g, ' ').trim(),
-                        })
-                      }
-                      className="px-2 py-1.5 bg-[#171A21] hover:bg-[#20242E] border border-white/8 rounded text-[11px] text-[#D5D9E2] cursor-pointer whitespace-nowrap"
-                    >
-                      1 dòng
-                    </button>
-                  </div>
-
-                  {(onSplitCue || onMergeNextCue) && (
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {onSplitCue && (() => {
-                        const canCursorSplit = Boolean(
-                          cueSplitInfo?.canSplit &&
-                            selectedCue.endSec - selectedCue.startSec >= 0.24
-                        );
-                        return (
-                          <button
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
-                            disabled={!canCursorSplit}
-                            onClick={() => {
-                              if (canCursorSplit && cueSplitInfo) {
-                                pendingCueCursorRef.current = 0;
-                                setCueCursorBump((v) => v + 1);
-                                onSplitCue(selectedCue.id, cueSplitInfo.splitWordCount);
-                              }
-                            }}
-                            title={
-                              cueSplitInfo?.canSplit
-                                ? `Tách câu sau "${cueSplitInfo.beforeWord}" (Shift+Enter)`
-                                : 'Đặt con trỏ giữa 2 từ hoặc dùng ◀/▶ Từ rồi bấm Shift+Enter để tách'
-                            }
-                            className="px-2.5 py-1.5 bg-[#171A21] hover:bg-[#20242E] disabled:opacity-35 border border-white/10 rounded text-[11px] text-[#E2E5EC] flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed min-w-0"
-                          >
-                            <Scissors className="w-3 h-3 text-[#FF5A1F] shrink-0" />
-                            <span className="truncate">
-                              {cueSplitInfo?.canSplit
-                                ? `Tách sau "${cueSplitInfo.beforeWord}"`
-                                : 'Tách câu tại con trỏ'}
-                            </span>
-                          </button>
-                        );
-                      })()}
-                      {onMergeNextCue && (
-                        <button
-                          type="button"
-                          disabled={!canMergeNextCue}
-                          onClick={() => onMergeNextCue(selectedCue.id)}
-                          className="px-2.5 py-1.5 bg-[#171A21] hover:bg-[#20242E] disabled:opacity-35 border border-white/10 rounded text-[11px] text-[#E2E5EC] flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
-                        >
-                          <Combine className="w-3 h-3 text-[#38BDF8] shrink-0" />
-                          <span>Gộp với câu sau</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {(onSplitCuePerWord || onSplitAllCuesPerWord) && (
-                    <div className="p-2 bg-[#14171E] border border-[#FF5A1F]/25 rounded-md space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                        <span className="font-semibold text-[#E2E5EC] flex items-center gap-1">
-                          <Sparkles className="w-3 h-3 text-[#FF5A1F]" />
-                          <span>Preset tách mỗi từ thành 1 câu</span>
-                        </span>
-                        <span className="text-[10px] text-[#8E95A5]">Giữ nguyên chữ nhấn</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {onSplitCuePerWord && (
-                          <button
-                            type="button"
-                            disabled={!cueSplitInfo || cueSplitInfo.words.length < 2}
-                            onClick={() => onSplitCuePerWord(selectedCue.id)}
-                            title="Cắt từng từ của câu hiện tại thành từng câu riêng, giữ nguyên màu và kiểu nhấn đã chỉnh"
-                            className="px-2 py-1.5 bg-[#1B1F29] hover:bg-[#FF5A1F]/18 disabled:opacity-35 border border-[#FF5A1F]/35 rounded text-[11px] font-medium text-[#FFD0BE] flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors"
-                          >
-                            <Scissors className="w-3 h-3 text-[#FF5A1F] shrink-0" />
-                            <span>1 từ / câu (câu này)</span>
-                          </button>
-                        )}
-                        {onSplitAllCuesPerWord && (
-                          <button
-                            type="button"
-                            disabled={
-                              !cues.some((c) => tokenizeCueText(c.text).flatWords.length >= 2)
-                            }
-                            onClick={onSplitAllCuesPerWord}
-                            title="Cắt toàn bộ phụ đề thành mỗi từ 1 câu, bảo toàn mọi từ nhấn và style đã chỉnh"
-                            className="px-2 py-1.5 bg-[#1B1F29] hover:bg-[#38BDF8]/16 disabled:opacity-35 border border-[#38BDF8]/30 rounded text-[11px] font-medium text-[#BAE6FD] flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors"
-                          >
-                            <Wand2 className="w-3 h-3 text-[#38BDF8] shrink-0" />
-                            <span>Tất cả → 1 từ/câu</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Timing Fine Tuning */}
-                <div className="space-y-3 pt-2 border-t border-white/8">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-[#8E95A5]">Bắt đầu (giây)</label>
-                      <input
-                        type="number"
-                        step={0.05}
-                        min={0}
-                        value={Number(selectedCue.startSec.toFixed(2))}
-                        onChange={(e) => {
-                          const val = Math.max(0, Number(e.target.value) || 0);
-                          onUpdateCue(
-                            selectedCue.id,
-                            {
-                              startSec: val,
-                              endSec: Math.max(val + 0.15, selectedCue.endSec),
-                            },
-                            `cue-start-${selectedCue.id}`
-                          );
-                        }}
-                        className="w-full bg-[#171A21] border border-white/10 rounded px-2.5 py-1.5 text-xs font-mono-tabular text-[#F4F5F7] focus:outline-none focus:border-[#FF5A1F]"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-[#8E95A5]">Kết thúc (giây)</label>
-                      <input
-                        type="number"
-                        step={0.05}
-                        min={selectedCue.startSec + 0.15}
-                        value={Number(selectedCue.endSec.toFixed(2))}
-                        onChange={(e) => {
-                          const val = Math.max(
-                            selectedCue.startSec + 0.15,
-                            Number(e.target.value) || selectedCue.startSec + 0.15
-                          );
-                          onUpdateCue(
-                            selectedCue.id,
-                            { endSec: val },
-                            `cue-end-${selectedCue.id}`
-                          );
-                        }}
-                        className="w-full bg-[#171A21] border border-white/10 rounded px-2.5 py-1.5 text-xs font-mono-tabular text-[#F4F5F7] focus:outline-none focus:border-[#FF5A1F]"
-                      />
-                    </div>
-                  </div>
-
-                  {onSyncCuesWithAudio && cues.length > 0 && (() => {
-                    const isAudioSynced = hasCustomVoiceAudio || timingMode !== 'auto_by_cues';
-                    return (
-                      <button
-                        type="button"
-                        onClick={onSyncCuesWithAudio}
-                        title={
-                          isAudioSynced
-                            ? 'Luôn lấy Audio làm chuẩn để căn chỉnh toàn bộ chữ và word-timing khớp theo giọng đọc'
-                            : 'Chưa có Audio giọng nói — tạm ước lượng thời lượng từng câu dựa trên độ dài chữ'
-                        }
-                        className={`w-full py-1.5 px-2.5 rounded-md border text-[11px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                          justSyncedAudio
-                            ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
-                            : isAudioSynced && audioSyncNeedsSync
-                            ? 'bg-[#38BDF8]/15 hover:bg-[#38BDF8]/24 border-[#38BDF8]/55 text-[#E0F2FE]'
-                            : 'bg-[#171A21] hover:bg-[#20242E] border-white/10 text-[#D5D9E2]'
+                        role="tab"
+                        aria-selected={cueSubTab === 'basic'}
+                        onClick={() => setCueSubTab('basic')}
+                        className={`py-1.5 px-2 rounded text-[11.5px] font-medium transition-colors cursor-pointer ${
+                          cueSubTab === 'basic'
+                            ? 'bg-[#1D212B] text-[#F4F5F7]'
+                            : 'text-[#8E95A5] hover:text-[#F4F5F7]'
                         }`}
                       >
-                        <span className="flex items-center gap-1.5 truncate">
-                          {justSyncedAudio ? (
-                            <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-                          ) : (
-                            <RefreshCw className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
-                          )}
-                          <span className="truncate">
-                            {justSyncedAudio
-                              ? isAudioSynced
-                                ? 'Đã cân chữ khớp Audio'
-                                : 'Đã ước lượng nhịp chữ'
-                              : isAudioSynced
-                              ? 'Đồng bộ chữ theo Audio'
-                              : 'Ước lượng nhịp từ chữ'}
-                          </span>
-                        </span>
-                        {!justSyncedAudio && isAudioSynced && audioSyncNeedsSync && (
-                          <span className="text-[10px] font-mono-tabular px-1.5 py-px rounded bg-[#38BDF8]/20 text-[#7DD3FC] shrink-0">
-                            {Math.abs(audioSyncDeltaSec) >= 0.1
-                              ? `Lệch ${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`
-                              : 'Khớp lại'}
-                          </span>
-                        )}
+                        Cơ bản
                       </button>
-                    );
-                  })()}
-
-                  {(onStretchCuesTempo || onShiftCuesOffset) && cues.length > 0 && (
-                    <div className={`grid gap-1 ${hasCustomVoiceAudio ? 'grid-cols-2' : 'grid-cols-4'}`}>
-                      {!hasCustomVoiceAudio && onStretchCuesTempo && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => onStretchCuesTempo(0.92)}
-                            title="Thu gọn nhịp chữ nhanh hơn 8%"
-                            className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
-                          >
-                            Thu -8%
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onStretchCuesTempo(1.08)}
-                            title="Kéo giãn thời gian giữa các từ & câu chậm lại +8%"
-                            className="py-1 px-1.5 bg-[#171A21] hover:bg-[#38BDF8]/18 border border-[#38BDF8]/30 rounded text-[10px] font-mono-tabular text-[#BAE6FD] hover:text-white cursor-pointer"
-                          >
-                            Giãn +8%
-                          </button>
-                        </>
-                      )}
-                      {onShiftCuesOffset && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => onShiftCuesOffset(-0.2)}
-                            title="Dịch tinh toàn bộ chữ sớm hơn 0.2s (giữ nguyên độ dài khớp Audio)"
-                            className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
-                          >
-                            Dịch -0.2s
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onShiftCuesOffset(0.2)}
-                            title="Dịch tinh toàn bộ chữ trễ hơn 0.2s (giữ nguyên độ dài khớp Audio)"
-                            className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
-                          >
-                            Dịch +0.2s
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Per-Word Exact Timestamps Editor */}
-                  <div className="bg-[#0E1015] border border-white/8 rounded-md p-2.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
                       <button
                         type="button"
-                        onClick={() => setShowWordTimings((v) => !v)}
-                        className="flex items-center gap-1.5 text-[11px] font-medium text-[#D5D9E2] hover:text-white cursor-pointer"
+                        role="tab"
+                        aria-selected={cueSubTab === 'advanced'}
+                        onClick={() => setCueSubTab('advanced')}
+                        className={`py-1.5 px-2 rounded text-[11.5px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                          cueSubTab === 'advanced'
+                            ? 'bg-[#1D212B] text-[#F4F5F7]'
+                            : 'text-[#8E95A5] hover:text-[#F4F5F7]'
+                        }`}
                       >
-                        <Clock className="w-3.5 h-3.5 text-[#34D399]" />
-                        <span>
-                          Timing từng từ ({selectedCue.wordTimings ? 'Đang bật' : 'Tự động'})
-                        </span>
-                      </button>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const timings = distributeWordTimingsEvenly(selectedCue);
-                            onUpdateCue(selectedCue.id, { wordTimings: timings });
-                            setShowWordTimings(true);
-                          }}
-                          className="text-[10px] font-medium text-[#34D399] hover:underline cursor-pointer"
-                        >
-                          Chia đều từng từ
-                        </button>
-                        {selectedCue.wordTimings && (
-                          <button
-                            type="button"
-                            onClick={() => onUpdateCue(selectedCue.id, { wordTimings: null })}
-                            className="text-[10px] text-[#8E95A5] hover:text-red-400 cursor-pointer"
-                          >
-                            Xóa
-                          </button>
+                        <span>Nâng cao</span>
+                        {hasAdvancedOverrides && (
+                          <span
+                            className="w-1.5 h-1.5 rounded-full bg-[#FF5A1F]"
+                            title="Câu này đang có thông số nâng cao riêng"
+                          />
                         )}
-                      </div>
+                      </button>
                     </div>
+                  );
+                })()}
 
-                    {showWordTimings && selectedCue.wordTimings && (
-                      <div className="max-h-40 overflow-y-auto space-y-1.5 pt-1 border-t border-white/6">
-                        {tokenizeCueText(selectedCue.text).flatWords.map((tok) => {
-                          const wt = selectedCue.wordTimings?.[tok.wordIndex] ?? {
-                            startSec: selectedCue.startSec,
-                            endSec: selectedCue.endSec,
-                          };
-                          return (
-                            <div
-                              key={tok.wordIndex}
-                              className="grid grid-cols-[1fr_68px_68px] items-center gap-1.5 text-[11px]"
-                            >
-                              <span className="truncate text-[#E2E5EC]" title={tok.word}>
-                                {tok.word}
-                              </span>
-                              <input
-                                type="number"
-                                step={0.02}
-                                min={0}
-                                value={Number(wt.startSec.toFixed(2))}
-                                onChange={(e) => {
-                                  const nextVal = Math.max(0, Number(e.target.value) || 0);
-                                  const nextArr = [...(selectedCue.wordTimings || [])];
-                                  nextArr[tok.wordIndex] = {
-                                    startSec: nextVal,
-                                    endSec: Math.max(nextVal + 0.05, wt.endSec),
-                                  };
-                                  onUpdateCue(
-                                    selectedCue.id,
-                                    { wordTimings: nextArr },
-                                    `wt-s-${selectedCue.id}-${tok.wordIndex}`
-                                  );
-                                }}
-                                className="bg-[#171A21] border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono-tabular text-[#F4F5F7] focus:outline-none focus:border-[#FF5A1F]"
-                              />
-                              <input
-                                type="number"
-                                step={0.02}
-                                min={wt.startSec + 0.05}
-                                value={Number(wt.endSec.toFixed(2))}
-                                onChange={(e) => {
-                                  const nextVal = Math.max(
-                                    wt.startSec + 0.05,
-                                    Number(e.target.value) || wt.startSec + 0.05
-                                  );
-                                  const nextArr = [...(selectedCue.wordTimings || [])];
-                                  nextArr[tok.wordIndex] = {
-                                    startSec: wt.startSec,
-                                    endSec: nextVal,
-                                  };
-                                  onUpdateCue(
-                                    selectedCue.id,
-                                    { wordTimings: nextArr },
-                                    `wt-e-${selectedCue.id}-${tok.wordIndex}`
-                                  );
-                                }}
-                                className="bg-[#171A21] border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono-tabular text-[#F4F5F7] focus:outline-none focus:border-[#FF5A1F]"
-                              />
-                            </div>
-                          );
-                        })}
+                {cueSubTab === 'basic' ? (
+                  <>
+                    {/* 1. Text & Line Breaks */}
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-semibold text-[#E2E5EC] truncate">
+                          Nội dung (Enter: xuống dòng)
+                        </label>
+                        <span className="text-[11px] font-mono-tabular text-[#8E95A5] shrink-0">
+                          {(selectedCue.endSec - selectedCue.startSec).toFixed(2)}s
+                        </span>
                       </div>
-                    )}
-                  </div>
-                </div>
 
-                {/* 2. Word-by-Word Emphasis Selector */}
-                <div className="space-y-3 pt-3 border-t border-white/8">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-[#E2E5EC]">
-                      Nhấn mạnh &amp; Đổi màu từng từ
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onUpdateCue(selectedCue.id, { wordStyles: {} });
-                        setActiveWordIdx(null);
-                      }}
-                      className="text-[11px] text-[#8E95A5] hover:text-[#F4F5F7] cursor-pointer"
-                    >
-                      Bỏ chọn hết
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-[#8E95A5] leading-relaxed">
-                    Bôi đen chữ ở ô trên để nhấn nhanh, kéo chuột qua các thẻ từ, hoặc{' '}
-                    <span className="text-[#D5D9E2]">Shift+Click</span> chọn cả cụm.
-                  </p>
-
-                  {/* Remembered Last Emphasis Preset Status Bar */}
-                  <div className="px-2.5 py-1.5 bg-[#151821] border border-white/8 rounded-md flex items-center justify-between gap-2 text-[10px]">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <BookmarkCheck className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-                      <span
-                        className="w-2.5 h-2.5 rounded-full border border-white/25 shrink-0"
-                        style={{ backgroundColor: resolvedEmphasisTemplate.color || typography.emphasisColor }}
-                      />
-                      <span className="text-[#D5D9E2] truncate">
-                        Mẫu nhớ:{' '}
-                        <strong className="text-white font-medium">
-                          {EMPHASIS_STYLES.find((s) => s.id === resolvedEmphasisTemplate.style)?.label ||
-                            'Đổi màu'}
-                        </strong>
-                        {resolvedEmphasisTemplate.scale
-                          ? ` • ${Math.round(resolvedEmphasisTemplate.scale * 100)}%`
-                          : ''}
-                        {resolvedEmphasisTemplate.uppercase ? ' • IN HOA' : ''}
-                      </span>
-                    </div>
-                    {lastEmphasisPreset && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          rememberEmphasisPreset(null);
+                      <textarea
+                        ref={cueTextareaRef}
+                        rows={3}
+                        value={selectedCue.text}
+                        onChange={(e) => {
+                          const el = e.currentTarget;
+                          lastCueCursorRef.current = el.selectionStart ?? 0;
+                          onUpdateCue(selectedCue.id, { text: el.value });
+                          syncCueCursorFromEl(el);
                         }}
-                        title="Quay lại mẫu nhấn mặc định của kiểu chữ"
-                        className="text-[#8E95A5] hover:text-white shrink-0 cursor-pointer"
-                      >
-                        Đặt lại
-                      </button>
-                    )}
-                  </div>
-
-                  <div
-                    onMouseLeave={() => {
-                      if (chipDragRange && chipDragRange.end !== chipDragRange.start) {
-                        const from = Math.min(chipDragRange.start, chipDragRange.end);
-                        const to = Math.max(chipDragRange.start, chipDragRange.end);
-                        const range: number[] = [];
-                        for (let i = from; i <= to; i++) range.push(i);
-                        applyRememberedEmphasisToIndices(selectedCue, range);
-                      }
-                      setChipDragRange(null);
-                    }}
-                    onMouseUp={() => {
-                      if (chipDragRange && chipDragRange.end !== chipDragRange.start) {
-                        const from = Math.min(chipDragRange.start, chipDragRange.end);
-                        const to = Math.max(chipDragRange.start, chipDragRange.end);
-                        const range: number[] = [];
-                        for (let i = from; i <= to; i++) range.push(i);
-                        applyRememberedEmphasisToIndices(selectedCue, range);
-                      }
-                      setChipDragRange(null);
-                    }}
-                    className="flex flex-wrap gap-1.5 p-2.5 bg-[#0E1015] border border-white/8 rounded-md select-none"
-                  >
-                    {tokenizeCueText(selectedCue.text).flatWords.map((tok) => {
-                      const ws = selectedCue.wordStyles[tok.wordIndex];
-                      const isEmph = Boolean(ws?.emphasized);
-                      const isFocused = activeWordIdx === tok.wordIndex && isEmph;
-                      const wordColor = ws?.color || typography.emphasisColor;
-                      const inDragRange =
-                        chipDragRange !== null &&
-                        tok.wordIndex >= Math.min(chipDragRange.start, chipDragRange.end) &&
-                        tok.wordIndex <= Math.max(chipDragRange.start, chipDragRange.end);
-
-                      return (
-                        <button
-                          key={tok.wordIndex}
-                          type="button"
-                          onMouseDown={() =>
-                            setChipDragRange({ start: tok.wordIndex, end: tok.wordIndex })
-                          }
-                          onMouseEnter={() => {
-                            if (chipDragRange) {
-                              setChipDragRange((prev) =>
-                                prev ? { ...prev, end: tok.wordIndex } : null
-                              );
+                        onSelect={(e) => syncCueCursorFromEl(e.currentTarget)}
+                        onClick={(e) => syncCueCursorFromEl(e.currentTarget)}
+                        onMouseUp={(e) => syncCueCursorFromEl(e.currentTarget)}
+                        onTouchEnd={(e) => {
+                          const el = e.currentTarget;
+                          syncCueCursorFromEl(el);
+                          window.requestAnimationFrame(() => syncCueCursorFromEl(el));
+                        }}
+                        onKeyUp={(e) => syncCueCursorFromEl(e.currentTarget)}
+                        onKeyDown={(e) => {
+                          if (
+                            e.key === 'Enter' &&
+                            e.shiftKey &&
+                            !e.ctrlKey &&
+                            !e.metaKey &&
+                            !e.altKey
+                          ) {
+                            e.preventDefault();
+                            const cursorPos =
+                              e.currentTarget.selectionStart ?? lastCueCursorRef.current;
+                            const liveSplit = getCueSplitPointFromCursor(
+                              e.currentTarget.value,
+                              cursorPos
+                            );
+                            if (
+                              onSplitCue &&
+                              liveSplit.canSplit &&
+                              selectedCue.endSec - selectedCue.startSec >= 0.24
+                            ) {
+                              pendingCueCursorRef.current = 0;
+                              setCueCursorBump((v) => v + 1);
+                              onSplitCue(selectedCue.id, liveSplit.splitWordCount);
+                            } else if (liveSplit.words.length >= 2) {
+                              moveCueCursorTo(liveSplit.snappedCursorPos);
                             }
-                          }}
-                          onClick={(e) => toggleWordEmphasis(selectedCue, tok.wordIndex, e)}
-                          style={
-                            isEmph
-                              ? {
-                                  borderColor: wordColor,
-                                  color: wordColor,
-                                }
-                              : undefined
+                            return;
                           }
-                          className={`px-2.5 py-1 text-xs font-medium rounded border transition-colors cursor-pointer ${
-                            inDragRange && chipDragRange.start !== chipDragRange.end
-                              ? 'bg-[#FF5A1F]/25 border-[#FF5A1F] text-white'
-                              : isEmph
-                              ? `bg-white/8 ${isFocused ? 'ring-1 ring-white/50' : ''}`
-                              : 'bg-[#171A21] border-white/10 text-[#D5D9E2] hover:border-white/25'
-                          }`}
-                        >
-                          {tok.word}
-                        </button>
-                      );
-                    })}
-                  </div>
+                          if (
+                            (e.ctrlKey || e.metaKey) &&
+                            (e.key.toLowerCase() === 'e' || e.key.toLowerCase() === 'b') &&
+                            selectedTextWordIndices.length > 0
+                          ) {
+                            e.preventDefault();
+                            applyRememberedEmphasisToIndices(selectedCue, selectedTextWordIndices);
+                          }
+                        }}
+                        className="w-full bg-[#171A21] border border-white/10 focus:border-[#FF5A1F] rounded-md p-2.5 text-sm text-[#F4F5F7] leading-relaxed focus:outline-none resize-y"
+                        placeholder="Nhập chữ, bôi đen cụm từ để nhấn nhanh, Enter để xuống dòng hoặc Shift+Enter để tách câu..."
+                      />
 
-                  {/* Per-word Color, Size & Style Controls if any word is emphasized */}
-                  {Object.keys(selectedCue.wordStyles).length > 0 && (() => {
-                    const focusedStyle: WordStyleOverride | undefined =
-                      activeWordIdx !== null ? selectedCue.wordStyles[activeWordIdx] : undefined;
-                    const firstKey = Number(Object.keys(selectedCue.wordStyles)[0]);
-                    const refStyle = focusedStyle || selectedCue.wordStyles[firstKey];
-                    const currentScale = refStyle?.scale ?? typography.emphasisScale;
-                    const currentRotate = refStyle?.rotateDeg ?? 0;
-                    const currentOffsetY = refStyle?.offsetY ?? 0;
-                    const currentFont = refStyle?.fontFamily || '';
-                    const currentWeight = refStyle?.fontWeight ?? 0;
-                    const currentUppercase = Boolean(refStyle?.uppercase);
-                    const currentColor = refStyle?.color || typography.emphasisColor;
-                    const currentBgColor = refStyle?.bgColor || currentColor;
-                    const currentStyle = refStyle?.style || typography.emphasisStyle;
-
-                    return (
-                      <div className="p-3 bg-[#161921] border border-white/8 rounded-md space-y-3">
-                        <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="text-[#D5D9E2] font-medium truncate">
-                            {focusedStyle && activeWordIdx !== null
-                              ? `Tùy chỉnh từ #${activeWordIdx + 1}`
-                              : 'Áp dụng cho các từ đang nhấn'}
-                          </span>
-                          {focusedStyle && activeWordIdx !== null && (
+                      {selectedTextWordIndices.length > 0 && (
+                        <div className="px-2.5 py-2 bg-[#1B1715] border border-[#FF5A1F]/45 rounded-md flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              applyRememberedEmphasisToIndices(selectedCue, selectedTextWordIndices)
+                            }
+                            className="flex-1 flex items-center justify-center gap-1.5 py-1 px-2 bg-[#FF5A1F] hover:bg-[#FF7340] text-white text-[11px] font-semibold rounded cursor-pointer transition-colors"
+                          >
+                            <Highlighter className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              Nhấn nhanh {selectedTextWordIndices.length} từ đã bôi
+                            </span>
+                          </button>
+                          {selectedTextWordIndices.some((i) => selectedCue.wordStyles[i]?.emphasized) && (
                             <button
                               type="button"
-                              onClick={() => {
-                                const next = { ...selectedCue.wordStyles };
-                                delete next[activeWordIdx];
-                                onUpdateCue(selectedCue.id, { wordStyles: next });
-                                setActiveWordIdx(null);
-                              }}
-                              className="text-[11px] text-red-400 hover:text-red-300 cursor-pointer shrink-0"
+                              onClick={() =>
+                                clearEmphasisFromIndices(selectedCue, selectedTextWordIndices)
+                              }
+                              className="py-1 px-2 bg-[#171A21] hover:bg-[#232734] border border-white/15 text-[#D5D9E2] text-[11px] rounded cursor-pointer"
                             >
-                              Bỏ nhấn từ này
+                              Bỏ nhấn
                             </button>
                           )}
                         </div>
+                      )}
 
-                        {/* Color Swatches */}
-                        <div className="space-y-1.5">
-                          <span className="text-[10px] text-[#8E95A5] block">Màu chữ / Điểm nhấn</span>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {EMPHASIS_SWATCHES.map((hex) => (
-                              <button
-                                key={hex}
-                                type="button"
-                                aria-label={`Chọn màu ${hex}`}
-                                onClick={() => applyPatchToTargetWords(selectedCue, { color: hex })}
-                                style={{ backgroundColor: hex }}
-                                className={`w-6 h-6 rounded border hover:scale-110 transition-transform cursor-pointer ${
-                                  currentColor.toLowerCase() === hex.toLowerCase()
-                                    ? 'border-white ring-1 ring-white/60'
-                                    : 'border-white/20'
-                                }`}
-                              />
-                            ))}
-                            <input
-                              type="color"
-                              value={currentColor}
-                              onChange={(e) =>
-                                applyPatchToTargetWords(selectedCue, { color: e.target.value })
-                              }
-                              title="Chọn màu tùy chỉnh"
-                              className="w-7 h-6 bg-transparent border-0 cursor-pointer rounded"
-                            />
-                          </div>
-                        </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateCue(selectedCue.id, { text: balanceTwoLines(selectedCue.text) })
+                          }
+                          className="px-2 py-1.5 bg-[#171A21] hover:bg-[#20242E] border border-white/8 rounded text-[11px] text-[#D5D9E2] cursor-pointer whitespace-nowrap"
+                        >
+                          2 dòng đều
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateCue(selectedCue.id, { text: autoWrapCueText(selectedCue.text, 2) })
+                          }
+                          className="px-2 py-1.5 bg-[#171A21] hover:bg-[#20242E] border border-white/8 rounded text-[11px] text-[#D5D9E2] cursor-pointer whitespace-nowrap"
+                        >
+                          2 từ/dòng
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateCue(selectedCue.id, { text: autoWrapCueText(selectedCue.text, 3) })
+                          }
+                          className="px-2 py-1.5 bg-[#171A21] hover:bg-[#20242E] border border-white/8 rounded text-[11px] text-[#D5D9E2] cursor-pointer whitespace-nowrap"
+                        >
+                          3 từ/dòng
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateCue(selectedCue.id, {
+                              text: selectedCue.text.replace(/\n+/g, ' ').trim(),
+                            })
+                          }
+                          className="px-2 py-1.5 bg-[#171A21] hover:bg-[#20242E] border border-white/8 rounded text-[11px] text-[#D5D9E2] cursor-pointer whitespace-nowrap"
+                        >
+                          1 dòng
+                        </button>
+                      </div>
 
-                        {/* Emphasis Style Grid (30 Styles with Category Filter) */}
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between text-[10px] text-[#8E95A5]">
-                            <span>Hiệu ứng nhấn từ</span>
-                            <span className="font-mono-tabular text-[#D5D9E2]">
-                              {EMPHASIS_STYLES.length} kiểu
+                      {(onSplitCuePerWord || onSplitAllCuesPerWord) && (
+                        <div className="p-2 bg-[#14171E] border border-[#FF5A1F]/25 rounded-md space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                            <span className="font-semibold text-[#E2E5EC] flex items-center gap-1">
+                              <Sparkles className="w-3 h-3 text-[#FF5A1F]" />
+                              <span>Preset tách mỗi từ thành 1 câu</span>
                             </span>
+                            <span className="text-[10px] text-[#8E95A5]">Giữ nguyên chữ nhấn</span>
                           </div>
-                          <div className="flex flex-wrap gap-1">
-                            {EMPHASIS_CATEGORIES.map((cat) => (
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {onSplitCuePerWord && (
                               <button
-                                key={cat.id}
                                 type="button"
-                                onClick={() => setEmphasisCategory(cat.id)}
-                                className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-                                  emphasisCategory === cat.id
-                                    ? 'bg-[#FF5A1F] text-white'
-                                    : 'bg-[#111318] text-[#8E95A5] hover:text-white border border-white/8'
-                                }`}
+                                disabled={!cueSplitInfo || cueSplitInfo.words.length < 2}
+                                onClick={() => onSplitCuePerWord(selectedCue.id)}
+                                title="Cắt từng từ của câu hiện tại thành từng câu riêng, giữ nguyên màu và kiểu nhấn đã chỉnh"
+                                className="px-2 py-1.5 bg-[#1B1F29] hover:bg-[#FF5A1F]/18 disabled:opacity-35 border border-[#FF5A1F]/35 rounded text-[11px] font-medium text-[#FFD0BE] flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors"
                               >
-                                {cat.label}
+                                <Scissors className="w-3 h-3 text-[#FF5A1F] shrink-0" />
+                                <span>1 từ / câu (câu này)</span>
                               </button>
-                            ))}
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5 max-h-52 overflow-y-auto pr-0.5">
-                            {EMPHASIS_STYLES.filter(
-                              (st) => emphasisCategory === 'ALL' || st.category === emphasisCategory
-                            ).map((st) => (
+                            )}
+                            {onSplitAllCuesPerWord && (
                               <button
-                                key={st.id}
                                 type="button"
-                                onClick={() =>
-                                  applyPatchToTargetWords(selectedCue, { style: st.id })
+                                disabled={
+                                  !cues.some((c) => tokenizeCueText(c.text).flatWords.length >= 2)
                                 }
-                                title={st.label}
-                                className={`px-2 py-1.5 text-[11px] rounded border transition-colors cursor-pointer text-left truncate ${
-                                  currentStyle === st.id
-                                    ? 'bg-[#FF5A1F]/18 border-[#FF5A1F] text-white'
-                                    : 'bg-[#111318] border-white/8 text-[#9BA3B4] hover:text-white'
-                                }`}
+                                onClick={onSplitAllCuesPerWord}
+                                title="Cắt toàn bộ phụ đề thành mỗi từ 1 câu, bảo toàn mọi từ nhấn và style đã chỉnh"
+                                className="px-2 py-1.5 bg-[#1B1F29] hover:bg-[#38BDF8]/16 disabled:opacity-35 border border-[#38BDF8]/30 rounded text-[11px] font-medium text-[#BAE6FD] flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors"
                               >
-                                {st.label}
+                                <Wand2 className="w-3 h-3 text-[#38BDF8] shrink-0" />
+                                <span>Tất cả → 1 từ/câu</span>
                               </button>
-                            ))}
+                            )}
                           </div>
                         </div>
+                      )}
+                    </div>
 
-                        {/* Font Size Scale Slider (Per-Word) */}
-                        <div className="space-y-1 pt-2 border-t border-white/8">
+                    {/* Timing Fine Tuning (Start / End only — sync/nudge live exclusively on Timeline) */}
+                    <div className="space-y-2 pt-2 border-t border-white/8">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-[#8E95A5]">Bắt đầu (giây)</label>
+                          <input
+                            type="number"
+                            step={0.05}
+                            min={0}
+                            value={Number(selectedCue.startSec.toFixed(2))}
+                            onChange={(e) => {
+                              const val = Math.max(0, Number(e.target.value) || 0);
+                              onUpdateCue(
+                                selectedCue.id,
+                                {
+                                  startSec: val,
+                                  endSec: Math.max(val + 0.15, selectedCue.endSec),
+                                },
+                                `cue-start-${selectedCue.id}`
+                              );
+                            }}
+                            className="w-full bg-[#171A21] border border-white/10 rounded px-2.5 py-1.5 text-xs font-mono-tabular text-[#F4F5F7] focus:outline-none focus:border-[#FF5A1F]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-[#8E95A5]">Kết thúc (giây)</label>
+                          <input
+                            type="number"
+                            step={0.05}
+                            min={selectedCue.startSec + 0.15}
+                            value={Number(selectedCue.endSec.toFixed(2))}
+                            onChange={(e) => {
+                              const val = Math.max(
+                                selectedCue.startSec + 0.15,
+                                Number(e.target.value) || selectedCue.startSec + 0.15
+                              );
+                              onUpdateCue(
+                                selectedCue.id,
+                                { endSec: val },
+                                `cue-end-${selectedCue.id}`
+                              );
+                            }}
+                            className="w-full bg-[#171A21] border border-white/10 rounded px-2.5 py-1.5 text-xs font-mono-tabular text-[#F4F5F7] focus:outline-none focus:border-[#FF5A1F]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 2. Word-by-Word Emphasis Selector */}
+                    <div className="space-y-3 pt-3 border-t border-white/8">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-[#E2E5EC]">
+                          Nhấn mạnh &amp; Đổi màu từng từ
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onUpdateCue(selectedCue.id, { wordStyles: {} });
+                            setActiveWordIdx(null);
+                          }}
+                          className="text-[11px] text-[#8E95A5] hover:text-[#F4F5F7] cursor-pointer"
+                        >
+                          Bỏ chọn hết
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-[#8E95A5] leading-relaxed">
+                        Bôi đen chữ ở ô trên, kéo qua thẻ từ, hoặc{' '}
+                        <span className="text-[#D5D9E2]">Shift+Click</span> chọn cả cụm.
+                      </p>
+
+                      {/* Remembered Last Emphasis Preset Status Bar */}
+                      <div className="px-2.5 py-1.5 bg-[#151821] border border-white/8 rounded-md flex items-center justify-between gap-2 text-[10px]">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <BookmarkCheck className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+                          <span
+                            className="w-2.5 h-2.5 rounded-full border border-white/25 shrink-0"
+                            style={{ backgroundColor: resolvedEmphasisTemplate.color || typography.emphasisColor }}
+                          />
+                          <span className="text-[#D5D9E2] truncate">
+                            Mẫu nhớ:{' '}
+                            <strong className="text-white font-medium">
+                              {EMPHASIS_STYLES.find((s) => s.id === resolvedEmphasisTemplate.style)?.label ||
+                                'Đổi màu'}
+                            </strong>
+                            {resolvedEmphasisTemplate.scale
+                              ? ` • ${Math.round(resolvedEmphasisTemplate.scale * 100)}%`
+                              : ''}
+                            {resolvedEmphasisTemplate.uppercase ? ' • IN HOA' : ''}
+                          </span>
+                        </div>
+                        {lastEmphasisPreset && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              rememberEmphasisPreset(null);
+                            }}
+                            title="Quay lại mẫu nhấn mặc định của kiểu chữ"
+                            className="text-[#8E95A5] hover:text-white shrink-0 cursor-pointer"
+                          >
+                            Đặt lại
+                          </button>
+                        )}
+                      </div>
+
+                      <div
+                        onMouseLeave={() => {
+                          if (chipDragRange && chipDragRange.end !== chipDragRange.start) {
+                            const from = Math.min(chipDragRange.start, chipDragRange.end);
+                            const to = Math.max(chipDragRange.start, chipDragRange.end);
+                            const range: number[] = [];
+                            for (let i = from; i <= to; i++) range.push(i);
+                            applyRememberedEmphasisToIndices(selectedCue, range);
+                          }
+                          setChipDragRange(null);
+                        }}
+                        onMouseUp={() => {
+                          if (chipDragRange && chipDragRange.end !== chipDragRange.start) {
+                            const from = Math.min(chipDragRange.start, chipDragRange.end);
+                            const to = Math.max(chipDragRange.start, chipDragRange.end);
+                            const range: number[] = [];
+                            for (let i = from; i <= to; i++) range.push(i);
+                            applyRememberedEmphasisToIndices(selectedCue, range);
+                          }
+                          setChipDragRange(null);
+                        }}
+                        className="flex flex-wrap gap-1.5 p-2.5 bg-[#0E1015] border border-white/8 rounded-md select-none"
+                      >
+                        {tokenizeCueText(selectedCue.text).flatWords.map((tok) => {
+                          const ws = selectedCue.wordStyles[tok.wordIndex];
+                          const isEmph = Boolean(ws?.emphasized);
+                          const isFocused = activeWordIdx === tok.wordIndex && isEmph;
+                          const wordColor = ws?.color || typography.emphasisColor;
+                          const inDragRange =
+                            chipDragRange !== null &&
+                            tok.wordIndex >= Math.min(chipDragRange.start, chipDragRange.end) &&
+                            tok.wordIndex <= Math.max(chipDragRange.start, chipDragRange.end);
+
+                          return (
+                            <button
+                              key={tok.wordIndex}
+                              type="button"
+                              onMouseDown={() =>
+                                setChipDragRange({ start: tok.wordIndex, end: tok.wordIndex })
+                              }
+                              onMouseEnter={() => {
+                                if (chipDragRange) {
+                                  setChipDragRange((prev) =>
+                                    prev ? { ...prev, end: tok.wordIndex } : null
+                                  );
+                                }
+                              }}
+                              onClick={(e) => toggleWordEmphasis(selectedCue, tok.wordIndex, e)}
+                              style={
+                                isEmph
+                                  ? {
+                                      borderColor: wordColor,
+                                      color: wordColor,
+                                    }
+                                  : undefined
+                              }
+                              className={`px-2.5 py-1 text-xs font-medium rounded border transition-colors cursor-pointer ${
+                                inDragRange && chipDragRange.start !== chipDragRange.end
+                                  ? 'bg-[#FF5A1F]/25 border-[#FF5A1F] text-white'
+                                  : isEmph
+                                  ? `bg-white/8 ${isFocused ? 'ring-1 ring-white/50' : ''}`
+                                  : 'bg-[#171A21] border-white/10 text-[#D5D9E2] hover:border-white/25'
+                              }`}
+                            >
+                              {tok.word}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Basic Emphasis Controls (Color, Popular Styles with Expandable 30-style Grid, Scale, Uppercase) */}
+                      {Object.keys(selectedCue.wordStyles).length > 0 && (() => {
+                        const focusedStyle: WordStyleOverride | undefined =
+                          activeWordIdx !== null ? selectedCue.wordStyles[activeWordIdx] : undefined;
+                        const firstKey = Number(Object.keys(selectedCue.wordStyles)[0]);
+                        const refStyle = focusedStyle || selectedCue.wordStyles[firstKey];
+                        const currentScale = refStyle?.scale ?? typography.emphasisScale;
+                        const currentUppercase = Boolean(refStyle?.uppercase);
+                        const currentColor = refStyle?.color || typography.emphasisColor;
+                        const currentStyle = refStyle?.style || typography.emphasisStyle;
+                        const visibleStyles = showAllEmphasisStyles
+                          ? EMPHASIS_STYLES.filter(
+                              (st) => emphasisCategory === 'ALL' || st.category === emphasisCategory
+                            )
+                          : EMPHASIS_STYLES.filter(
+                              (st) => POPULAR_EMPHASIS_IDS.has(st.id) || st.id === currentStyle
+                            );
+
+                        return (
+                          <div className="p-3 bg-[#161921] border border-white/8 rounded-md space-y-3">
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="text-[#D5D9E2] font-medium truncate">
+                                {focusedStyle && activeWordIdx !== null
+                                  ? `Tùy chỉnh từ #${activeWordIdx + 1}`
+                                  : 'Áp dụng cho các từ đang nhấn'}
+                              </span>
+                              {focusedStyle && activeWordIdx !== null && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = { ...selectedCue.wordStyles };
+                                    delete next[activeWordIdx];
+                                    onUpdateCue(selectedCue.id, { wordStyles: next });
+                                    setActiveWordIdx(null);
+                                  }}
+                                  className="text-[11px] text-red-400 hover:text-red-300 cursor-pointer shrink-0"
+                                >
+                                  Bỏ nhấn từ này
+                                </button>
+                              )}
+                            </div>
+
+                            {/* Color Swatches */}
+                            <div className="space-y-1.5">
+                              <span className="text-[10px] text-[#8E95A5] block">Màu chữ / Điểm nhấn</span>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {EMPHASIS_SWATCHES.map((hex) => (
+                                  <button
+                                    key={hex}
+                                    type="button"
+                                    aria-label={`Chọn màu ${hex}`}
+                                    onClick={() => applyPatchToTargetWords(selectedCue, { color: hex })}
+                                    style={{ backgroundColor: hex }}
+                                    className={`w-6 h-6 rounded border hover:scale-110 transition-transform cursor-pointer ${
+                                      currentColor.toLowerCase() === hex.toLowerCase()
+                                        ? 'border-white ring-1 ring-white/60'
+                                        : 'border-white/20'
+                                    }`}
+                                  />
+                                ))}
+                                <input
+                                  type="color"
+                                  value={currentColor}
+                                  onChange={(e) =>
+                                    applyPatchToTargetWords(selectedCue, { color: e.target.value })
+                                  }
+                                  title="Chọn màu tùy chỉnh"
+                                  className="w-7 h-6 bg-transparent border-0 cursor-pointer rounded"
+                                />
+                              </div>
+                            </div>
+
+                            {/* Emphasis Style Grid: Popular by default, expandable to all 30 */}
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between text-[10px] text-[#8E95A5]">
+                                <span>
+                                  {showAllEmphasisStyles
+                                    ? `Tất cả hiệu ứng (${EMPHASIS_STYLES.length})`
+                                    : 'Kiểu nhấn phổ biến'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setShowAllEmphasisStyles((v) => !v)}
+                                  className="text-[#38BDF8] hover:underline font-medium cursor-pointer"
+                                >
+                                  {showAllEmphasisStyles
+                                    ? 'Thu gọn'
+                                    : `Xem đủ ${EMPHASIS_STYLES.length} kiểu...`}
+                                </button>
+                              </div>
+
+                              {showAllEmphasisStyles && (
+                                <div className="flex flex-wrap gap-1">
+                                  {EMPHASIS_CATEGORIES.map((cat) => (
+                                    <button
+                                      key={cat.id}
+                                      type="button"
+                                      onClick={() => setEmphasisCategory(cat.id)}
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                                        emphasisCategory === cat.id
+                                          ? 'bg-[#FF5A1F] text-white'
+                                          : 'bg-[#111318] text-[#8E95A5] hover:text-white border border-white/8'
+                                      }`}
+                                    >
+                                      {cat.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+
+                              <div
+                                className={`grid grid-cols-2 gap-1.5 ${
+                                  showAllEmphasisStyles ? 'max-h-56 overflow-y-auto pr-0.5' : ''
+                                }`}
+                              >
+                                {visibleStyles.map((st) => (
+                                  <button
+                                    key={st.id}
+                                    type="button"
+                                    onClick={() =>
+                                      applyPatchToTargetWords(selectedCue, { style: st.id })
+                                    }
+                                    title={st.label}
+                                    className={`px-2 py-1.5 text-[11px] rounded border transition-colors cursor-pointer text-left truncate ${
+                                      currentStyle === st.id
+                                        ? 'bg-[#FF5A1F]/18 border-[#FF5A1F] text-white'
+                                        : 'bg-[#111318] border-white/8 text-[#9BA3B4] hover:text-white'
+                                    }`}
+                                  >
+                                    {st.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            {/* Font Size Scale Slider & Uppercase Toggle */}
+                            <div className="space-y-2 pt-2 border-t border-white/8">
+                              <div className="space-y-1">
+                                <div className="flex justify-between text-[11px] text-[#8E95A5]">
+                                  <span>Phóng to / Cỡ chữ riêng</span>
+                                  <span className="font-mono-tabular text-[#E2E5EC]">
+                                    {Math.round(currentScale * 100)}%
+                                  </span>
+                                </div>
+                                <input
+                                  type="range"
+                                  min={0.7}
+                                  max={2.2}
+                                  step={0.05}
+                                  value={currentScale}
+                                  onChange={(e) =>
+                                    applyPatchToTargetWords(selectedCue, {
+                                      scale: Number(e.target.value),
+                                    })
+                                  }
+                                  className="w-full"
+                                />
+                              </div>
+
+                              <label className="flex items-center gap-1.5 text-[11px] text-[#D5D9E2] cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={currentUppercase}
+                                  onChange={(e) =>
+                                    applyPatchToTargetWords(selectedCue, {
+                                      uppercase: e.target.checked,
+                                    })
+                                  }
+                                  className="w-3.5 h-3.5 accent-[#FF5A1F]"
+                                />
+                                <span>IN HOA từ này</span>
+                              </label>
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      <button
+                        type="button"
+                        onClick={() => setCueSubTab('advanced')}
+                        className="w-full py-1.5 px-2.5 rounded-md bg-[#0E1015] hover:bg-[#171A21] border border-white/8 text-[11px] text-[#9BA3B4] hover:text-[#F4F5F7] flex items-center justify-between transition-colors cursor-pointer"
+                      >
+                        <span className="truncate">
+                          Font riêng, góc nghiêng, X/Y &amp; transition thoát
+                        </span>
+                        <span className="text-[#38BDF8] font-medium shrink-0 ml-2">Nâng cao →</span>
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* ADVANCED SUB-TAB */}
+                    {/* 1. Touch / Cursor Word-Boundary Split Helper */}
+                    {onSplitCue && cueSplitInfo && cueSplitInfo.words.length >= 2 && (
+                      <div className="p-2.5 bg-[#0E1015] border border-white/8 rounded-md space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#E2E5EC]">
+                            Tách câu theo ranh giới từ
+                          </span>
+                          <span className="text-[10px] text-[#8E95A5]">Shift+Enter</span>
+                        </div>
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-1 bg-[#171A21] border border-white/10 rounded overflow-hidden shrink-0">
+                            <button
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() =>
+                                moveCueCursorTo(
+                                  stepCueWordBoundaryCursor(
+                                    selectedCue.text,
+                                    lastCueCursorRef.current,
+                                    -1
+                                  )
+                                )
+                              }
+                              title="Dịch điểm ngắt sang từ trước"
+                              className="px-1.5 py-1 text-[11px] text-[#D5D9E2] hover:bg-[#222733] hover:text-white flex items-center gap-0.5 cursor-pointer border-r border-white/8"
+                            >
+                              <ChevronLeft className="w-3.5 h-3.5 text-[#38BDF8]" />
+                              <span>Từ</span>
+                            </button>
+                            <button
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() =>
+                                moveCueCursorTo(
+                                  stepCueWordBoundaryCursor(
+                                    selectedCue.text,
+                                    lastCueCursorRef.current,
+                                    1
+                                  )
+                                )
+                              }
+                              title="Dịch điểm ngắt sang từ sau"
+                              className="px-1.5 py-1 text-[11px] text-[#D5D9E2] hover:bg-[#222733] hover:text-white flex items-center gap-0.5 cursor-pointer"
+                            >
+                              <span>Từ</span>
+                              <ChevronRight className="w-3.5 h-3.5 text-[#38BDF8]" />
+                            </button>
+                          </div>
+
+                          <span className="text-[11px] truncate min-w-0 flex-1 text-center">
+                            {cueSplitInfo.canSplit ? (
+                              <span className="text-[#34D399]">
+                                «{cueSplitInfo.beforeWord}» ✂ «{cueSplitInfo.afterWord}»
+                              </span>
+                            ) : (
+                              <span className="text-[#8E95A5]">
+                                Chọn giữa 2 từ để tách
+                              </span>
+                            )}
+                          </span>
+
+                          <button
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => setShowGapSplitBar((v) => !v)}
+                            className={`px-2 py-1 text-[10.5px] font-medium rounded border cursor-pointer shrink-0 transition-colors ${
+                              showGapSplitBar
+                                ? 'bg-[#34D399]/20 border-[#34D399] text-[#34D399]'
+                                : 'bg-[#171A21] border-white/10 text-[#D5D9E2] hover:border-white/25'
+                            }`}
+                          >
+                            Chạm ✂
+                          </button>
+                        </div>
+
+                        {showGapSplitBar && (
+                          <div className="flex flex-nowrap overflow-x-auto items-center gap-1 pt-1 border-t border-white/6 pb-0.5">
+                            {cueSplitInfo.words.map((w, wIdx) => (
+                              <React.Fragment key={`${w.start}-${wIdx}`}>
+                                <button
+                                  type="button"
+                                  onMouseDown={(e) => e.preventDefault()}
+                                  onClick={() =>
+                                    moveCueCursorTo(
+                                      wIdx < cueSplitInfo.words.length - 1
+                                        ? w.end
+                                        : cueSplitInfo.words[cueSplitInfo.words.length - 2].end
+                                    )
+                                  }
+                                  className="px-2 py-1 text-[11px] rounded bg-[#171A21] border border-white/10 text-[#D5D9E2] hover:border-white/30 whitespace-nowrap shrink-0 cursor-pointer"
+                                >
+                                  {w.word}
+                                </button>
+                                {wIdx < cueSplitInfo.words.length - 1 && (
+                                  <button
+                                    type="button"
+                                    disabled={selectedCue.endSec - selectedCue.startSec < 0.24}
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => onSplitCue(selectedCue.id, wIdx + 1)}
+                                    title={`Tách câu ngay sau "${w.word}"`}
+                                    className={`px-1.5 py-1 rounded border text-[10.5px] flex items-center justify-center cursor-pointer disabled:opacity-35 shrink-0 transition-colors ${
+                                      cueSplitInfo.canSplit && cueSplitInfo.splitWordCount === wIdx + 1
+                                        ? 'bg-[#34D399] border-[#34D399] text-[#0B0C0F] font-bold'
+                                        : 'bg-[#16221E] border-[#34D399]/40 text-[#34D399] hover:bg-[#34D399] hover:text-[#0B0C0F]'
+                                    }`}
+                                  >
+                                    <Scissors className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </React.Fragment>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 2. Per-Word Exact Timestamps Editor */}
+                    <div className="bg-[#0E1015] border border-white/8 rounded-md p-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowWordTimings((v) => !v)}
+                          className="flex items-center gap-1.5 text-[11px] font-medium text-[#D5D9E2] hover:text-white cursor-pointer"
+                        >
+                          <Clock className="w-3.5 h-3.5 text-[#34D399]" />
+                          <span>
+                            Timing từng từ ({selectedCue.wordTimings ? 'Đang bật' : 'Tự động'})
+                          </span>
+                        </button>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const timings = distributeWordTimingsEvenly(selectedCue);
+                              onUpdateCue(selectedCue.id, { wordTimings: timings });
+                              setShowWordTimings(true);
+                            }}
+                            className="text-[10px] font-medium text-[#34D399] hover:underline cursor-pointer"
+                          >
+                            Chia đều từng từ
+                          </button>
+                          {selectedCue.wordTimings && (
+                            <button
+                              type="button"
+                              onClick={() => onUpdateCue(selectedCue.id, { wordTimings: null })}
+                              className="text-[10px] text-[#8E95A5] hover:text-red-400 cursor-pointer"
+                            >
+                              Xóa
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {showWordTimings && selectedCue.wordTimings && (
+                        <div className="max-h-40 overflow-y-auto space-y-1.5 pt-1 border-t border-white/6">
+                          {tokenizeCueText(selectedCue.text).flatWords.map((tok) => {
+                            const wt = selectedCue.wordTimings?.[tok.wordIndex] ?? {
+                              startSec: selectedCue.startSec,
+                              endSec: selectedCue.endSec,
+                            };
+                            return (
+                              <div
+                                key={tok.wordIndex}
+                                className="grid grid-cols-[1fr_68px_68px] items-center gap-1.5 text-[11px]"
+                              >
+                                <span className="truncate text-[#E2E5EC]" title={tok.word}>
+                                  {tok.word}
+                                </span>
+                                <input
+                                  type="number"
+                                  step={0.02}
+                                  min={0}
+                                  value={Number(wt.startSec.toFixed(2))}
+                                  onChange={(e) => {
+                                    const nextVal = Math.max(0, Number(e.target.value) || 0);
+                                    const nextArr = [...(selectedCue.wordTimings || [])];
+                                    nextArr[tok.wordIndex] = {
+                                      startSec: nextVal,
+                                      endSec: Math.max(nextVal + 0.05, wt.endSec),
+                                    };
+                                    onUpdateCue(
+                                      selectedCue.id,
+                                      { wordTimings: nextArr },
+                                      `wt-s-${selectedCue.id}-${tok.wordIndex}`
+                                    );
+                                  }}
+                                  className="bg-[#171A21] border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono-tabular text-[#F4F5F7] focus:outline-none focus:border-[#FF5A1F]"
+                                />
+                                <input
+                                  type="number"
+                                  step={0.02}
+                                  min={wt.startSec + 0.05}
+                                  value={Number(wt.endSec.toFixed(2))}
+                                  onChange={(e) => {
+                                    const nextVal = Math.max(
+                                      wt.startSec + 0.05,
+                                      Number(e.target.value) || wt.startSec + 0.05
+                                    );
+                                    const nextArr = [...(selectedCue.wordTimings || [])];
+                                    nextArr[tok.wordIndex] = {
+                                      startSec: wt.startSec,
+                                      endSec: nextVal,
+                                    };
+                                    onUpdateCue(
+                                      selectedCue.id,
+                                      { wordTimings: nextArr },
+                                      `wt-e-${selectedCue.id}-${tok.wordIndex}`
+                                    );
+                                  }}
+                                  className="bg-[#171A21] border border-white/10 rounded px-1.5 py-0.5 text-[11px] font-mono-tabular text-[#F4F5F7] focus:outline-none focus:border-[#FF5A1F]"
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 3. Per-Word Deep Overrides (Font, Weight, Tilt, OffsetY, Frame Color) */}
+                    <div className="space-y-2.5 pt-2 border-t border-white/8">
+                      <label className="text-xs font-semibold text-[#E2E5EC] block">
+                        Chỉnh sâu từng từ đang nhấn
+                      </label>
+                      {Object.keys(selectedCue.wordStyles).length === 0 ? (
+                        <div className="p-2.5 bg-[#0E1015] border border-white/8 rounded-md text-[11px] text-[#8E95A5] flex items-center justify-between gap-2">
+                          <span>Chưa chọn từ nhấn trong câu này.</span>
+                          <button
+                            type="button"
+                            onClick={() => setCueSubTab('basic')}
+                            className="text-[#38BDF8] hover:underline shrink-0 cursor-pointer"
+                          >
+                            Về Cơ bản
+                          </button>
+                        </div>
+                      ) : (() => {
+                        const focusedStyle: WordStyleOverride | undefined =
+                          activeWordIdx !== null ? selectedCue.wordStyles[activeWordIdx] : undefined;
+                        const firstKey = Number(Object.keys(selectedCue.wordStyles)[0]);
+                        const refStyle = focusedStyle || selectedCue.wordStyles[firstKey];
+                        const currentRotate = refStyle?.rotateDeg ?? 0;
+                        const currentOffsetY = refStyle?.offsetY ?? 0;
+                        const currentFont = refStyle?.fontFamily || '';
+                        const currentWeight = refStyle?.fontWeight ?? 0;
+                        const currentColor = refStyle?.color || typography.emphasisColor;
+                        const currentBgColor = refStyle?.bgColor || currentColor;
+
+                        return (
+                          <div className="p-3 bg-[#161921] border border-white/8 rounded-md space-y-3">
+                            <div className="text-[11px] text-[#D5D9E2] font-medium">
+                              {focusedStyle && activeWordIdx !== null
+                                ? `Đang chỉnh từ #${activeWordIdx + 1}`
+                                : 'Áp dụng cho tất cả từ đang nhấn'}
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2">
+                              <div className="space-y-1">
+                                <label className="text-[10px] text-[#8E95A5]">Font riêng từ này</label>
+                                <select
+                                  value={currentFont}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val) ensureGoogleFontLoaded(val);
+                                    applyPatchToTargetWords(selectedCue, {
+                                      fontFamily: val || null,
+                                    });
+                                  }}
+                                  className="w-full bg-[#111318] border border-white/10 rounded px-2 py-1.5 text-[11px] text-[#E2E5EC] focus:outline-none focus:border-[#FF5A1F]"
+                                >
+                                  <option value="">Theo câu</option>
+                                  {allFonts.map((f) => (
+                                    <option key={f.id} value={f.id}>
+                                      {f.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              <div className="space-y-1">
+                                <label className="text-[10px] text-[#8E95A5]">Độ đậm từ này</label>
+                                <select
+                                  value={currentWeight}
+                                  onChange={(e) => {
+                                    const v = Number(e.target.value);
+                                    applyPatchToTargetWords(selectedCue, {
+                                      fontWeight: v > 0 ? v : null,
+                                    });
+                                  }}
+                                  className="w-full bg-[#111318] border border-white/10 rounded px-2 py-1.5 text-[11px] text-[#E2E5EC] focus:outline-none focus:border-[#FF5A1F]"
+                                >
+                                  <option value={0}>Mặc định</option>
+                                  <option value={400}>400 Regular</option>
+                                  <option value={600}>600 SemiBold</option>
+                                  <option value={700}>700 Bold</option>
+                                  <option value={800}>800 ExtraBold</option>
+                                  <option value={900}>900 Black</option>
+                                </select>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <div className="flex justify-between text-[10px] text-[#8E95A5]">
+                                  <span>Góc nghiêng</span>
+                                  <span className="font-mono-tabular">{currentRotate}°</span>
+                                </div>
+                                <input
+                                  type="range"
+                                  min={-20}
+                                  max={20}
+                                  step={1}
+                                  value={currentRotate}
+                                  onChange={(e) =>
+                                    applyPatchToTargetWords(selectedCue, {
+                                      rotateDeg: Number(e.target.value),
+                                    })
+                                  }
+                                  className="w-full"
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <div className="flex justify-between text-[10px] text-[#8E95A5]">
+                                  <span>Đẩy cao / thấp</span>
+                                  <span className="font-mono-tabular">{currentOffsetY}px</span>
+                                </div>
+                                <input
+                                  type="range"
+                                  min={-30}
+                                  max={30}
+                                  step={1}
+                                  value={currentOffsetY}
+                                  onChange={(e) =>
+                                    applyPatchToTargetWords(selectedCue, {
+                                      offsetY: Number(e.target.value),
+                                    })
+                                  }
+                                  className="w-full"
+                                />
+                              </div>
+                            </div>
+
+                            <label className="flex items-center justify-between gap-2 text-[11px] text-[#8E95A5] cursor-pointer">
+                              <span>Màu khung / bóng riêng</span>
+                              <input
+                                type="color"
+                                value={currentBgColor}
+                                onChange={(e) =>
+                                  applyPatchToTargetWords(selectedCue, {
+                                    bgColor: e.target.value,
+                                  })
+                                }
+                                className="w-7 h-5 bg-transparent border-0 cursor-pointer rounded"
+                              />
+                            </label>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {/* 4. Per-Cue Position & Style Overrides */}
+                    <div className="space-y-3 pt-3 border-t border-white/8">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-[#E2E5EC]">
+                          Vị trí &amp; Ghi đè riêng câu này
+                        </label>
+                        {(selectedCue.customPos ||
+                          selectedCue.customAnimation ||
+                          selectedCue.customFont ||
+                          selectedCue.customAlign ||
+                          selectedCue.customScale ||
+                          selectedCue.customTransition) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateCue(selectedCue.id, {
+                                customPos: null,
+                                customAlign: null,
+                                customAnimation: null,
+                                customFont: null,
+                                customScale: null,
+                                customTransition: null,
+                              })
+                            }
+                            className="text-[11px] text-[#FF5A1F] hover:underline flex items-center gap-1 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Theo toàn cục</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Quick 9-point anchor for cue */}
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {ANCHOR_POINTS.map((pt) => {
+                          const activeX = selectedCue.customPos?.x ?? typography.posX;
+                          const activeY = selectedCue.customPos?.y ?? typography.posY;
+                          const isClose =
+                            Math.abs(activeX - pt.x) < 0.04 && Math.abs(activeY - pt.y) < 0.04;
+                          return (
+                            <button
+                              key={pt.label}
+                              type="button"
+                              onClick={() =>
+                                onUpdateCue(selectedCue.id, {
+                                  customPos: { x: pt.x, y: pt.y },
+                                })
+                              }
+                              className={`py-1.5 text-[11px] rounded border transition-colors cursor-pointer ${
+                                isClose && selectedCue.customPos
+                                  ? 'bg-[#FF5A1F]/20 border-[#FF5A1F] text-white'
+                                  : 'bg-[#171A21] border-white/8 text-[#9BA3B4] hover:text-white'
+                              }`}
+                            >
+                              {pt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Fine X/Y sliders */}
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
                           <div className="flex justify-between text-[11px] text-[#8E95A5]">
-                            <span>Phóng to / Cỡ chữ riêng</span>
-                            <span className="font-mono-tabular text-[#E2E5EC]">
-                              {Math.round(currentScale * 100)}%
+                            <span>Vị trí X</span>
+                            <span className="font-mono-tabular">
+                              {Math.round((selectedCue.customPos?.x ?? typography.posX) * 100)}%
                             </span>
                           </div>
                           <input
                             type="range"
-                            min={0.7}
-                            max={2.2}
-                            step={0.05}
-                            value={currentScale}
+                            min={0.08}
+                            max={0.92}
+                            step={0.01}
+                            value={selectedCue.customPos?.x ?? typography.posX}
                             onChange={(e) =>
-                              applyPatchToTargetWords(selectedCue, {
-                                scale: Number(e.target.value),
+                              onUpdateCue(selectedCue.id, {
+                                customPos: {
+                                  x: Number(e.target.value),
+                                  y: selectedCue.customPos?.y ?? typography.posY,
+                                },
                               })
                             }
                             className="w-full"
                           />
                         </div>
-
-                        {/* Custom Font & Weight per Word */}
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1">
-                            <label className="text-[10px] text-[#8E95A5]">Font riêng từ này</label>
-                            <select
-                              value={currentFont}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                if (val) ensureGoogleFontLoaded(val);
-                                applyPatchToTargetWords(selectedCue, {
-                                  fontFamily: val || null,
-                                });
-                              }}
-                              className="w-full bg-[#111318] border border-white/10 rounded px-2 py-1.5 text-[11px] text-[#E2E5EC] focus:outline-none focus:border-[#FF5A1F]"
-                            >
-                              <option value="">Theo câu</option>
-                              {allFonts.map((f) => (
-                                <option key={f.id} value={f.id}>
-                                  {f.label}
-                                </option>
-                              ))}
-                            </select>
+                        <div className="space-y-1">
+                          <div className="flex justify-between text-[11px] text-[#8E95A5]">
+                            <span>Vị trí Y</span>
+                            <span className="font-mono-tabular">
+                              {Math.round((selectedCue.customPos?.y ?? typography.posY) * 100)}%
+                            </span>
                           </div>
-
-                          <div className="space-y-1">
-                            <label className="text-[10px] text-[#8E95A5]">Độ đậm từ này</label>
-                            <select
-                              value={currentWeight}
-                              onChange={(e) => {
-                                const v = Number(e.target.value);
-                                applyPatchToTargetWords(selectedCue, {
-                                  fontWeight: v > 0 ? v : null,
-                                });
-                              }}
-                              className="w-full bg-[#111318] border border-white/10 rounded px-2 py-1.5 text-[11px] text-[#E2E5EC] focus:outline-none focus:border-[#FF5A1F]"
-                            >
-                              <option value={0}>Mặc định</option>
-                              <option value={400}>400 Regular</option>
-                              <option value={600}>600 SemiBold</option>
-                              <option value={700}>700 Bold</option>
-                              <option value={800}>800 ExtraBold</option>
-                              <option value={900}>900 Black</option>
-                            </select>
-                          </div>
-                        </div>
-
-                        {/* Tilt Angle & Vertical Nudge */}
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <div className="flex justify-between text-[10px] text-[#8E95A5]">
-                              <span>Góc nghiêng</span>
-                              <span className="font-mono-tabular">{currentRotate}°</span>
-                            </div>
-                            <input
-                              type="range"
-                              min={-20}
-                              max={20}
-                              step={1}
-                              value={currentRotate}
-                              onChange={(e) =>
-                                applyPatchToTargetWords(selectedCue, {
-                                  rotateDeg: Number(e.target.value),
-                                })
-                              }
-                              className="w-full"
-                            />
-                          </div>
-
-                          <div className="space-y-1">
-                            <div className="flex justify-between text-[10px] text-[#8E95A5]">
-                              <span>Đẩy cao / thấp</span>
-                              <span className="font-mono-tabular">{currentOffsetY}px</span>
-                            </div>
-                            <input
-                              type="range"
-                              min={-30}
-                              max={30}
-                              step={1}
-                              value={currentOffsetY}
-                              onChange={(e) =>
-                                applyPatchToTargetWords(selectedCue, {
-                                  offsetY: Number(e.target.value),
-                                })
-                              }
-                              className="w-full"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Effect Accent Color & Uppercase Toggle */}
-                        <div className="flex items-center justify-between gap-2 pt-1">
-                          <label className="flex items-center gap-1.5 text-[11px] text-[#D5D9E2] cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={currentUppercase}
-                              onChange={(e) =>
-                                applyPatchToTargetWords(selectedCue, {
-                                  uppercase: e.target.checked,
-                                })
-                              }
-                              className="w-3.5 h-3.5 accent-[#FF5A1F]"
-                            />
-                            <span>IN HOA từ này</span>
-                          </label>
-
-                          <label className="flex items-center gap-1.5 text-[11px] text-[#8E95A5] cursor-pointer">
-                            <span>Màu khung/bóng</span>
-                            <input
-                              type="color"
-                              value={currentBgColor}
-                              onChange={(e) =>
-                                applyPatchToTargetWords(selectedCue, {
-                                  bgColor: e.target.value,
-                                })
-                              }
-                              className="w-6 h-5 bg-transparent border-0 cursor-pointer rounded"
-                            />
-                          </label>
+                          <input
+                            type="range"
+                            min={0.08}
+                            max={0.92}
+                            step={0.01}
+                            value={selectedCue.customPos?.y ?? typography.posY}
+                            onChange={(e) =>
+                              onUpdateCue(selectedCue.id, {
+                                customPos: {
+                                  x: selectedCue.customPos?.x ?? typography.posX,
+                                  y: Number(e.target.value),
+                                },
+                              })
+                            }
+                            className="w-full"
+                          />
                         </div>
                       </div>
-                    );
-                  })()}
-                </div>
 
-                {/* 3. Per-Cue Position & Style Overrides */}
-                <div className="space-y-3 pt-3 border-t border-white/8">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-[#E2E5EC]">
-                      Vị trí &amp; Ghi đè riêng câu này
-                    </label>
-                    {(selectedCue.customPos ||
-                      selectedCue.customAnimation ||
-                      selectedCue.customFont ||
-                      selectedCue.customAlign ||
-                      selectedCue.customScale) && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdateCue(selectedCue.id, {
-                            customPos: null,
-                            customAlign: null,
-                            customAnimation: null,
-                            customFont: null,
-                            customScale: null,
-                          })
-                        }
-                        className="text-[11px] text-[#FF5A1F] hover:underline flex items-center gap-1 cursor-pointer"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        <span>Theo toàn cục</span>
-                      </button>
-                    )}
-                  </div>
+                      {/* Per-cue Effect & Font Override */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-[#8E95A5]">Hiệu ứng câu này</label>
+                          <select
+                            value={selectedCue.customAnimation || ''}
+                            onChange={(e) =>
+                              onUpdateCue(selectedCue.id, {
+                                customAnimation: (e.target.value || null) as AnimationPresetId | null,
+                              })
+                            }
+                            className="w-full bg-[#171A21] border border-white/10 rounded px-2 py-1.5 text-xs text-[#E2E5EC] focus:outline-none focus:border-[#FF5A1F]"
+                          >
+                            <option value="">Theo mặc định</option>
+                            {ANIMATION_PRESETS.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
 
-                  {/* Quick 9-point anchor for cue */}
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {ANCHOR_POINTS.map((pt) => {
-                      const activeX = selectedCue.customPos?.x ?? typography.posX;
-                      const activeY = selectedCue.customPos?.y ?? typography.posY;
-                      const isClose =
-                        Math.abs(activeX - pt.x) < 0.04 && Math.abs(activeY - pt.y) < 0.04;
-                      return (
-                        <button
-                          key={pt.label}
-                          type="button"
-                          onClick={() =>
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-[#8E95A5]">Font câu này</label>
+                          <select
+                            value={selectedCue.customFont || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val) ensureGoogleFontLoaded(val);
+                              onUpdateCue(selectedCue.id, {
+                                customFont: val || null,
+                              });
+                            }}
+                            className="w-full bg-[#171A21] border border-white/10 rounded px-2 py-1.5 text-xs text-[#E2E5EC] focus:outline-none focus:border-[#FF5A1F]"
+                          >
+                            <option value="">Theo mặc định</option>
+                            {allFonts.map((f) => (
+                              <option key={f.id} value={f.id}>
+                                {f.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-[#8E95A5]">Transition thoát câu này</label>
+                        <select
+                          value={selectedCue.customTransition || ''}
+                          onChange={(e) =>
                             onUpdateCue(selectedCue.id, {
-                              customPos: { x: pt.x, y: pt.y },
+                              customTransition: (e.target.value || null) as TransitionPresetId | null,
                             })
                           }
-                          className={`py-1.5 text-[11px] rounded border transition-colors cursor-pointer ${
-                            isClose && selectedCue.customPos
-                              ? 'bg-[#FF5A1F]/20 border-[#FF5A1F] text-white'
-                              : 'bg-[#171A21] border-white/8 text-[#9BA3B4] hover:text-white'
-                          }`}
+                          className="w-full bg-[#171A21] border border-white/10 rounded px-2 py-1.5 text-xs text-[#E2E5EC] focus:outline-none focus:border-[#FF5A1F]"
                         >
-                          {pt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Fine X/Y sliders */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-[#8E95A5]">
-                        <span>Vị trí X</span>
-                        <span className="font-mono-tabular">
-                          {Math.round((selectedCue.customPos?.x ?? typography.posX) * 100)}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0.08}
-                        max={0.92}
-                        step={0.01}
-                        value={selectedCue.customPos?.x ?? typography.posX}
-                        onChange={(e) =>
-                          onUpdateCue(selectedCue.id, {
-                            customPos: {
-                              x: Number(e.target.value),
-                              y: selectedCue.customPos?.y ?? typography.posY,
-                            },
-                          })
-                        }
-                        className="w-full"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-[#8E95A5]">
-                        <span>Vị trí Y</span>
-                        <span className="font-mono-tabular">
-                          {Math.round((selectedCue.customPos?.y ?? typography.posY) * 100)}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0.08}
-                        max={0.92}
-                        step={0.01}
-                        value={selectedCue.customPos?.y ?? typography.posY}
-                        onChange={(e) =>
-                          onUpdateCue(selectedCue.id, {
-                            customPos: {
-                              x: selectedCue.customPos?.x ?? typography.posX,
-                              y: Number(e.target.value),
-                            },
-                          })
-                        }
-                        className="w-full"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Per-cue Effect & Font Override */}
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-[#8E95A5]">Hiệu ứng câu này</label>
-                      <select
-                        value={selectedCue.customAnimation || ''}
-                        onChange={(e) =>
-                          onUpdateCue(selectedCue.id, {
-                            customAnimation: (e.target.value || null) as AnimationPresetId | null,
-                          })
-                        }
-                        className="w-full bg-[#171A21] border border-white/10 rounded px-2 py-1.5 text-xs text-[#E2E5EC] focus:outline-none focus:border-[#FF5A1F]"
-                      >
-                        <option value="">Theo mặc định</option>
-                        {ANIMATION_PRESETS.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
+                          <option value="">
+                            Theo mặc định ({TRANSITION_PRESETS.find((t) => t.id === (motion.transition || 'fade'))?.name || 'Mờ dần mượt'})
                           </option>
-                        ))}
-                      </select>
+                          {TRANSITION_PRESETS.map((tr) => (
+                            <option key={tr.id} value={tr.id}>
+                              {tr.name} — {tr.desc}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-[#8E95A5]">Font câu này</label>
-                      <select
-                        value={selectedCue.customFont || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val) ensureGoogleFontLoaded(val);
-                          onUpdateCue(selectedCue.id, {
-                            customFont: val || null,
-                          });
-                        }}
-                        className="w-full bg-[#171A21] border border-white/10 rounded px-2 py-1.5 text-xs text-[#E2E5EC] focus:outline-none focus:border-[#FF5A1F]"
-                      >
-                        <option value="">Theo mặc định</option>
-                        {allFonts.map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] text-[#8E95A5]">Transition thoát câu này</label>
-                    <select
-                      value={selectedCue.customTransition || ''}
-                      onChange={(e) =>
-                        onUpdateCue(selectedCue.id, {
-                          customTransition: (e.target.value || null) as TransitionPresetId | null,
-                        })
-                      }
-                      className="w-full bg-[#171A21] border border-white/10 rounded px-2 py-1.5 text-xs text-[#E2E5EC] focus:outline-none focus:border-[#FF5A1F]"
-                    >
-                      <option value="">Theo mặc định ({TRANSITION_PRESETS.find((t) => t.id === (motion.transition || 'fade'))?.name || 'Mờ dần mượt'})</option>
-                      {TRANSITION_PRESETS.map((tr) => (
-                        <option key={tr.id} value={tr.id}>
-                          {tr.name} — {tr.desc}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+                  </>
+                )}
               </>
             )}
           </>
@@ -2629,96 +2834,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 </>
               )}
 
-              {onSyncCuesWithAudio && cues.length > 0 && (() => {
-                const isAudioSynced = hasCustomVoiceAudio || timingMode !== 'auto_by_cues';
-                return (
-                  <button
-                    type="button"
-                    onClick={onSyncCuesWithAudio}
-                    title={
-                      isAudioSynced
-                        ? 'Luôn lấy Audio làm chuẩn để căn chỉnh lại toàn bộ thời gian hiển thị chữ cho khớp giọng đọc thực tế'
-                        : 'Chưa có Audio giọng nói — tạm ước lượng thời lượng từng câu dựa trên độ dài chữ'
-                    }
-                    className={`w-full py-2 px-3 rounded-md border text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                      justSyncedAudio
-                        ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
-                        : isAudioSynced && audioSyncNeedsSync
-                        ? 'bg-[#38BDF8]/18 hover:bg-[#38BDF8]/28 border-[#38BDF8]/65 text-white'
-                        : 'bg-[#171A21] hover:bg-[#20242E] border-white/12 text-[#E2E5EC]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-1.5 truncate">
-                      {justSyncedAudio ? (
-                        <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-                      ) : (
-                        <RefreshCw className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
-                      )}
-                      <span className="truncate">
-                        {justSyncedAudio
-                          ? isAudioSynced
-                            ? 'Đã cân chữ khớp Audio'
-                            : 'Đã ước lượng nhịp chữ'
-                          : isAudioSynced
-                          ? 'Đồng bộ chữ theo Audio'
-                          : 'Ước lượng nhịp từ chữ'}
-                      </span>
-                    </span>
-                    {!justSyncedAudio && isAudioSynced && audioSyncNeedsSync && (
-                      <span className="text-[10px] font-mono-tabular px-1.5 py-0.5 rounded bg-[#38BDF8]/25 text-[#BAE6FD] shrink-0">
-                        {Math.abs(audioSyncDeltaSec) >= 0.1
-                          ? `Lệch ${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`
-                          : 'Khớp lại'}
-                      </span>
-                    )}
-                  </button>
-                );
-              })()}
-
-              {(onStretchCuesTempo || onShiftCuesOffset) && cues.length > 0 && (
-                <div className={`grid gap-1 ${hasCustomVoiceAudio ? 'grid-cols-2' : 'grid-cols-4'}`}>
-                  {!hasCustomVoiceAudio && onStretchCuesTempo && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => onStretchCuesTempo(0.92)}
-                        title="Thu gọn khoảng cách & nhịp chạy chữ nhanh hơn 8%"
-                        className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
-                      >
-                        Thu -8%
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onStretchCuesTempo(1.08)}
-                        title="Kéo giãn thời gian giữa các từ & câu chậm lại +8%"
-                        className="py-1 px-1.5 bg-[#171A21] hover:bg-[#38BDF8]/18 border border-[#38BDF8]/30 rounded text-[10px] font-mono-tabular text-[#BAE6FD] hover:text-white cursor-pointer"
-                      >
-                        Giãn +8%
-                      </button>
-                    </>
-                  )}
-                  {onShiftCuesOffset && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => onShiftCuesOffset(-0.2)}
-                        title="Dịch tinh toàn bộ chữ sớm hơn 0.2s (giữ nguyên độ dài khớp Audio)"
-                        className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
-                      >
-                        Dịch -0.2s
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onShiftCuesOffset(0.2)}
-                        title="Dịch tinh toàn bộ chữ trễ hơn 0.2s (giữ nguyên độ dài khớp Audio)"
-                        className="py-1 px-1.5 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
-                      >
-                        Dịch +0.2s
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
+              <p className="text-[10.5px] text-[#7C8496] leading-snug">
+                Đồng bộ chữ theo Audio và dịch mốc thời gian (-0.2s / +0.2s) nằm ở thanh công cụ phía trên Timeline.
+              </p>
 
               {/* Main Voice Volume */}
               <div className="space-y-1 pt-2 border-t border-white/8">
@@ -3693,7 +3811,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             )}
           </>
         )}
-      </div>
+        </div>
+      )}
     </aside>
   );
 };

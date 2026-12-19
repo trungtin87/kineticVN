@@ -1,21 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
   AudioLines,
-  Check,
-  Combine,
   Download,
   FileText,
-  Gauge,
   Highlighter,
   Music,
   Plus,
-  RefreshCw,
-  RotateCcw,
-  Scissors,
   Search,
   Settings2,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -53,6 +46,11 @@ interface CueListPanelProps {
   onOpenWasmTts?: () => void;
   onQuickUploadSrt: (file: File) => void;
   onQuickUploadAudio: (file: File) => void;
+  embedded?: boolean;
+  quickEmphasizeMode?: boolean;
+  onToggleQuickEmphasizeMode?: () => void;
+  query?: string;
+  onQueryChange?: (q: string) => void;
   className?: string;
 }
 
@@ -67,30 +65,36 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
   timingMode = 'auto_by_cues',
   onOpenProjectSettings,
   voicePlaybackRate = 1,
-  onChangeVoicePlaybackRate,
-  onSyncCuesWithAudio,
-  onShiftCuesOffset,
-  onStretchCuesTempo,
-  audioSyncNeedsSync = false,
-  audioSyncDeltaSec = 0,
-  justSyncedAudio = false,
   emphasisDefaultColor,
   onSelectCue,
   onQuickToggleWord,
   onAddCue,
   onDeleteCue,
-  onSplitCue,
-  onMergeNextCue,
   onExportSrt,
   onOpenImport,
-  onOpenAiDirector,
   onOpenWasmTts,
   onQuickUploadSrt,
   onQuickUploadAudio,
+  embedded = false,
+  quickEmphasizeMode: controlledQuickEmph,
+  onToggleQuickEmphasizeMode,
+  query: controlledQuery,
+  onQueryChange,
   className = '',
 }) => {
-  const [query, setQuery] = useState('');
-  const [quickEmphasizeMode, setQuickEmphasizeMode] = useState(true);
+  const [localQuery, setLocalQuery] = useState('');
+  const [localQuickEmph, setLocalQuickEmph] = useState(true);
+  const query = controlledQuery !== undefined ? controlledQuery : localQuery;
+  const setQuery = (next: string) => {
+    if (onQueryChange) onQueryChange(next);
+    else setLocalQuery(next);
+  };
+  const quickEmphasizeMode =
+    controlledQuickEmph !== undefined ? controlledQuickEmph : localQuickEmph;
+  const toggleQuickEmphasizeMode = () => {
+    if (onToggleQuickEmphasizeMode) onToggleQuickEmphasizeMode();
+    else setLocalQuickEmph((v) => !v);
+  };
 
   const filteredCues = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -98,51 +102,34 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
     return cues.filter((c) => c.text.toLowerCase().includes(q));
   }, [cues, query]);
 
-  return (
-    <aside
-      className={`w-full lg:w-[var(--rong-trai,20rem)] lg:max-w-[42vw] bg-[#111318] lg:border-r border-white/8 flex flex-col shrink-0 min-h-0 ${className}`}
-    >
-      {/* Media Sources Strip */}
-      <div className="p-3.5 border-b border-white/8 space-y-2.5 shrink-0">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs font-semibold text-[#E2E5EC]">Nguồn dữ liệu</h2>
-          <div className="flex items-center gap-1.5">
-            {onExportSrt && cues.length > 0 && (
-              <button
-                type="button"
-                onClick={onExportSrt}
-                title="Tải xuống file phụ đề .SRT hiện tại"
-                className="text-[11px] font-medium text-[#38BDF8] hover:text-[#7DD3FC] transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1"
-              >
-                <Download className="w-3 h-3" />
-                <span>.SRT</span>
-              </button>
-            )}
-            {onOpenAiDirector && (
-              <button
-                type="button"
-                onClick={onOpenAiDirector}
-                title="AI tự đọc SRT & Audio để chọn từ nhấn và chỉnh video"
-                className="px-2 py-0.5 rounded bg-[#A855F7]/18 hover:bg-[#A855F7]/28 border border-[#A855F7]/45 text-xs font-semibold text-[#E9D5FF] hover:text-white transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1"
-              >
-                <Sparkles className="w-3 h-3 text-[#C084FC]" />
-                <span>AI</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onOpenImport}
-              className="px-2 py-0.5 rounded bg-[#FF5A1F]/15 hover:bg-[#FF5A1F]/25 border border-[#FF5A1F]/40 text-xs font-semibold text-[#FF7A48] hover:text-[#FF9670] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Soạn nhanh / SRT
-            </button>
-          </div>
-        </div>
+  const WrapperTag = embedded ? 'div' : 'aside';
 
-        <div className="grid grid-cols-2 gap-2">
-          <label className="flex items-center gap-2 px-2.5 py-2 bg-[#171A21] hover:bg-[#1D212B] border border-white/8 rounded-md cursor-pointer transition-colors min-w-0">
+  return (
+    <WrapperTag
+      className={
+        embedded
+          ? `flex-1 flex flex-col min-h-0 min-w-0 bg-[#111318] ${className}`
+          : `w-full md:w-[var(--rong-trai,20rem)] md:max-w-[42vw] bg-[#111318] md:border-r border-white/8 flex flex-col shrink-0 min-h-0 ${className}`
+      }
+    >
+      {/* Compact Single-Row Data Sources Strip */}
+      <div className="px-3 py-2 border-b border-white/8 space-y-1.5 shrink-0">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onOpenImport}
+            title="Soạn kịch bản nhanh, dán SRT hoặc nhập phân cảnh JSON (Ctrl+I)"
+            className="flex-1 min-w-0 py-1.5 px-2 rounded bg-[#FF5A1F]/16 hover:bg-[#FF5A1F]/26 border border-[#FF5A1F]/40 text-[11px] font-semibold text-[#FF9670] hover:text-white transition-colors cursor-pointer truncate"
+          >
+            Soạn / Nhập
+          </button>
+
+          <label
+            title="Tải file phụ đề .SRT hoặc .TXT"
+            className="py-1.5 px-2 bg-[#171A21] hover:bg-[#20242F] border border-white/10 rounded cursor-pointer transition-colors flex items-center gap-1 text-[11px] text-[#E2E5EC] shrink-0"
+          >
             <FileText className="w-3.5 h-3.5 text-[#FF5A1F] shrink-0" />
-            <span className="text-xs text-[#D5D9E2] truncate">Tải file .SRT</span>
+            <span>SRT</span>
             <input
               type="file"
               accept=".srt,.txt"
@@ -155,9 +142,12 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
             />
           </label>
 
-          <label className="flex items-center gap-2 px-2.5 py-2 bg-[#171A21] hover:bg-[#1D212B] border border-white/8 rounded-md cursor-pointer transition-colors min-w-0">
+          <label
+            title="Tải file Audio giọng nói"
+            className="py-1.5 px-2 bg-[#171A21] hover:bg-[#20242F] border border-white/10 rounded cursor-pointer transition-colors flex items-center gap-1 text-[11px] text-[#E2E5EC] shrink-0"
+          >
             <Music className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
-            <span className="text-xs text-[#D5D9E2] truncate">Tải Audio</span>
+            <span>Audio</span>
             <input
               type="file"
               accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
@@ -169,235 +159,71 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
               }}
             />
           </label>
+
+          {onOpenWasmTts && (
+            <button
+              type="button"
+              onClick={onOpenWasmTts}
+              title="Tạo Audio AI từ SRT (Piper/VITS WASM ngoại tuyến hoặc VieNeu-TTS 48 kHz)"
+              className="py-1.5 px-2 rounded bg-[#171A21] hover:bg-[#20242F] border border-[#38BDF8]/35 text-[11px] font-medium text-[#7DD3FC] hover:text-white flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+            >
+              <AudioLines className="w-3.5 h-3.5 shrink-0" />
+              <span>TTS</span>
+            </button>
+          )}
+
+          {onExportSrt && cues.length > 0 && (
+            <button
+              type="button"
+              onClick={onExportSrt}
+              title="Tải xuống file phụ đề .SRT hiện tại"
+              aria-label="Xuất file SRT"
+              className="p-1.5 bg-[#171A21] hover:bg-[#20242F] border border-white/10 rounded text-[#8E95A5] hover:text-[#7DD3FC] transition-colors cursor-pointer shrink-0"
+            >
+              <Download className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
-        {onOpenWasmTts && (
-          <button
-            type="button"
-            onClick={onOpenWasmTts}
-            title="Chuyển toàn bộ câu phụ đề SRT thành giọng đọc Audio (Piper/VITS WASM ngoại tuyến hoặc VieNeu-TTS 48 kHz)"
-            className="w-full py-1.5 px-2.5 rounded-md bg-gradient-to-r from-[#FF5A1F]/16 to-[#38BDF8]/12 hover:from-[#FF5A1F]/24 hover:to-[#38BDF8]/20 border border-[#FF5A1F]/35 text-[11px] font-semibold text-[#F4F5F7] flex items-center justify-between gap-2 transition-colors cursor-pointer"
-          >
-            <span className="flex items-center gap-1.5 truncate">
-              <AudioLines className="w-3.5 h-3.5 text-[#FF8C66] shrink-0" />
-              <span className="truncate">Tạo Audio AI từ SRT</span>
-            </span>
-            <span className="text-[10px] font-medium px-1.5 py-px rounded bg-black/30 text-[#7DD3FC] shrink-0">
-              Piper
-            </span>
-          </button>
-        )}
-
-        <div className="flex items-center justify-between gap-2 text-[11px] text-[#8E95A5] pt-0.5">
+        {/* Slim 1-line Audio & Duration Status */}
+        <div className="flex items-center justify-between gap-2 text-[10.5px] text-[#8E95A5]">
           <span
-            className="truncate max-w-[155px]"
+            className="truncate min-w-0"
             title={
               audioName ||
               (timingMode === 'fit_voice_audio'
                 ? 'Nhạc mẫu tổng hợp 15.6s'
-                : 'Chưa tải Audio giọng nói — thời lượng tính theo từng câu')
+                : 'Chưa tải Audio giọng nói — thời lượng đang ước lượng theo chữ')
             }
           >
             {hasCustomVoiceAudio && audioName
-              ? audioName
+              ? `🔊 ${audioName}`
               : timingMode === 'fit_voice_audio'
               ? 'Audio mẫu (112 BPM)'
-              : 'Không có Audio riêng'}
+              : 'Chưa có Audio riêng'}
           </span>
-          <span className="font-mono-tabular shrink-0 flex items-center gap-1.5 text-[#CBD5E1]">
+          <div className="flex items-center gap-1.5 shrink-0 font-mono-tabular text-[#CBD5E1]">
             {Math.abs(voicePlaybackRate - 1) >= 0.005 && (
-              <span className="px-1 py-px rounded bg-[#38BDF8]/18 text-[#7DD3FC] text-[10px] font-semibold">
+              <span className="px-1 py-px rounded bg-[#38BDF8]/18 text-[#7DD3FC] text-[9.5px] font-semibold">
                 {voicePlaybackRate.toFixed(2)}x
               </span>
             )}
             <span>
               {cues.length} câu · {formatTimecodeShort(totalDurationSec ?? audioDurationSec)}
             </span>
-          </span>
-        </div>
-
-        {onOpenProjectSettings && (
-          <button
-            type="button"
-            onClick={onOpenProjectSettings}
-            title="Xem cách tính thời lượng video & tùy chỉnh cài đặt cho dự án này"
-            className="w-full px-2.5 py-1.5 rounded-md bg-[#171A21] hover:bg-[#1E232D] border border-white/8 flex items-center justify-between gap-2 text-[11px] text-[#CBD5E1] cursor-pointer transition-colors"
-          >
-            <span className="flex items-center gap-1.5 truncate">
-              <Settings2 className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-              <span className="truncate">
-                {hasCustomVoiceAudio && timingMode === 'auto_by_cues'
-                  ? `Cần khớp Audio (${formatTimecodeShort(audioDurationSec)})`
-                  : timingMode === 'auto_by_cues'
-                  ? 'Thời lượng: Ước lượng từ câu'
-                  : timingMode === 'fixed_seconds'
-                  ? `Thời lượng: Cố định ${formatTimecodeShort(totalDurationSec ?? audioDurationSec)}`
-                  : `Thời lượng: Theo Audio (${formatTimecodeShort(audioDurationSec)})`}
-              </span>
-            </span>
-            <span className="text-[10px] text-[#FF8C66] font-semibold shrink-0">Cài đặt</span>
-          </button>
-        )}
-
-        {onChangeVoicePlaybackRate && (
-          <div className="flex items-center gap-2 pt-1 border-t border-white/6">
-            <span
-              title="Giảm nhịp hoặc tăng tốc giọng Voice nhưng vẫn giữ đồng bộ hoàn toàn với phụ đề"
-              className="flex items-center gap-1 text-[10.5px] text-[#9BA3B4] shrink-0"
-            >
-              <Gauge className="w-3 h-3 text-[#38BDF8]" />
-              <span>Nhịp</span>
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                onChangeVoicePlaybackRate(
-                  Math.max(0.5, voicePlaybackRate - 0.05),
-                  'cuepanel-rate-step'
-                )
-              }
-              title="Giảm 5%"
-              className="px-1.5 py-0.5 bg-[#171A21] hover:bg-[#222734] border border-white/10 rounded text-[10px] font-mono-tabular text-[#D5D9E2] cursor-pointer shrink-0"
-            >
-              -
-            </button>
-            <input
-              type="range"
-              min={0.5}
-              max={1.5}
-              step={0.01}
-              value={voicePlaybackRate}
-              onChange={(e) =>
-                onChangeVoicePlaybackRate(Number(e.target.value), 'cuepanel-rate-slider')
-              }
-              aria-label="Nhịp audio voice"
-              className="flex-1 min-w-0"
-            />
-            <button
-              type="button"
-              onClick={() =>
-                onChangeVoicePlaybackRate(
-                  Math.min(1.5, voicePlaybackRate + 0.05),
-                  'cuepanel-rate-step'
-                )
-              }
-              title="Tăng 5%"
-              className="px-1.5 py-0.5 bg-[#171A21] hover:bg-[#222734] border border-white/10 rounded text-[10px] font-mono-tabular text-[#D5D9E2] cursor-pointer shrink-0"
-            >
-              +
-            </button>
-            <span
-              className={`font-mono-tabular text-[10.5px] w-10 text-right shrink-0 ${
-                Math.abs(voicePlaybackRate - 1) >= 0.005
-                  ? 'text-[#7DD3FC] font-semibold'
-                  : 'text-[#9BA3B4]'
-              }`}
-            >
-              {voicePlaybackRate.toFixed(2)}x
-            </span>
-            {Math.abs(voicePlaybackRate - 1) >= 0.005 && (
+            {onOpenProjectSettings && (
               <button
                 type="button"
-                onClick={() => onChangeVoicePlaybackRate(1, 'cuepanel-rate-reset')}
-                title="Về chuẩn 1.00x"
-                className="p-0.5 text-[#8E95A5] hover:text-white cursor-pointer shrink-0"
+                onClick={onOpenProjectSettings}
+                title="Cài đặt dự án & thời lượng"
+                aria-label="Cài đặt dự án"
+                className="p-0.5 text-[#34D399] hover:text-white cursor-pointer"
               >
-                <RotateCcw className="w-3 h-3" />
+                <Settings2 className="w-3 h-3" />
               </button>
             )}
           </div>
-        )}
-
-        {onSyncCuesWithAudio && cues.length > 0 && (() => {
-          const isAudioSynced = hasCustomVoiceAudio || timingMode !== 'auto_by_cues';
-          return (
-            <button
-              type="button"
-              onClick={onSyncCuesWithAudio}
-              title={
-                isAudioSynced
-                  ? 'Luôn lấy Audio làm chuẩn để căn chỉnh toàn bộ chữ và word-timing khớp theo giọng đọc'
-                  : 'Chưa có Audio giọng nói — tạm ước lượng thời lượng từng câu dựa trên độ dài chữ'
-              }
-              className={`w-full py-1.5 px-2.5 rounded-md border text-[11px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                justSyncedAudio
-                  ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
-                  : isAudioSynced && audioSyncNeedsSync
-                  ? 'bg-[#38BDF8]/15 hover:bg-[#38BDF8]/24 border-[#38BDF8]/55 text-[#E0F2FE]'
-                  : 'bg-[#171A21] hover:bg-[#20242E] border-white/10 text-[#D5D9E2]'
-              }`}
-            >
-              <span className="flex items-center gap-1.5 truncate">
-                {justSyncedAudio ? (
-                  <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-                ) : (
-                  <RefreshCw className="w-3 h-3 text-[#38BDF8] shrink-0" />
-                )}
-                <span className="truncate">
-                  {justSyncedAudio
-                    ? isAudioSynced
-                      ? 'Đã cân chữ khớp Audio'
-                      : 'Đã ước lượng nhịp chữ'
-                    : isAudioSynced
-                    ? 'Đồng bộ chữ theo Audio'
-                    : 'Ước lượng nhịp từ chữ'}
-                </span>
-              </span>
-              {!justSyncedAudio && isAudioSynced && audioSyncNeedsSync && (
-                <span className="text-[10px] font-mono-tabular px-1.5 py-px rounded bg-[#38BDF8]/20 text-[#7DD3FC] shrink-0">
-                  {Math.abs(audioSyncDeltaSec) >= 0.1
-                    ? `Lệch ${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`
-                    : 'Khớp lại'}
-                </span>
-              )}
-            </button>
-          );
-        })()}
-
-        {(onStretchCuesTempo || onShiftCuesOffset) && cues.length > 0 && (
-          <div className={`grid gap-1 ${hasCustomVoiceAudio ? 'grid-cols-2' : 'grid-cols-4'}`}>
-            {!hasCustomVoiceAudio && onStretchCuesTempo && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onStretchCuesTempo(0.92)}
-                  title="Thu gọn khoảng cách & nhịp chạy chữ nhanh hơn 8%"
-                  className="py-1 px-1 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
-                >
-                  Thu -8%
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onStretchCuesTempo(1.08)}
-                  title="Kéo giãn khoảng cách giữa các từ & câu chậm lại +8%"
-                  className="py-1 px-1 bg-[#171A21] hover:bg-[#38BDF8]/18 border border-[#38BDF8]/30 rounded text-[10px] font-mono-tabular text-[#BAE6FD] hover:text-white cursor-pointer"
-                >
-                  Giãn +8%
-                </button>
-              </>
-            )}
-            {onShiftCuesOffset && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onShiftCuesOffset(-0.2)}
-                  title="Dịch tinh toàn bộ phụ đề sớm hơn 0.2 giây (giữ nguyên độ dài khớp Audio)"
-                  className="py-1 px-1 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
-                >
-                  Dịch -0.2s
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onShiftCuesOffset(0.2)}
-                  title="Dịch tinh toàn bộ phụ đề trễ hơn 0.2 giây (giữ nguyên độ dài khớp Audio)"
-                  className="py-1 px-1 bg-[#171A21] hover:bg-[#222734] border border-white/8 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer"
-                >
-                  Dịch +0.2s
-                </button>
-              </>
-            )}
-          </div>
-        )}
+        </div>
       </div>
 
       {/* Search & Add Header */}
@@ -433,7 +259,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
             </span>
             <button
               type="button"
-              onClick={() => setQuickEmphasizeMode((v) => !v)}
+              onClick={toggleQuickEmphasizeMode}
               className={`px-2 py-0.5 rounded border flex items-center gap-1 font-medium cursor-pointer shrink-0 transition-colors ${
                 quickEmphasizeMode
                   ? 'bg-[#FF5A1F]/16 border-[#FF5A1F]/45 text-[#FF8C66]'
@@ -464,8 +290,6 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
             const isSelected = cue.id === selectedCueId;
             const isActiveAtPlayhead =
               currentTimeSec >= cue.startSec && currentTimeSec <= cue.endSec;
-            const canSplit = cue.endSec - cue.startSec >= 0.35;
-            const hasNext = realIndex >= 0 && realIndex < cues.length - 1;
             const hasWordTimings = Boolean(cue.wordTimings && cue.wordTimings.length > 0);
             const { lines } = tokenizeCueText(cue.text);
 
@@ -518,7 +342,7 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
 
                   <div
                     className={`flex items-center gap-0.5 transition-opacity shrink-0 ${
-                      isSelected ? 'opacity-100' : 'opacity-100 lg:opacity-0 lg:group-hover:opacity-100'
+                      isSelected ? 'opacity-100' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100'
                     }`}
                   >
                     <button
@@ -533,32 +357,6 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
                       <SlidersHorizontal className="w-3 h-3 text-[#FF5A1F]" />
                       <span>Sửa</span>
                     </button>
-                    {onSplitCue && canSplit && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSplitCue(cue.id);
-                        }}
-                        title="Tách câu tại kim phát / chia đôi"
-                        className="p-1 text-[#7C8496] hover:text-[#FF5A1F] cursor-pointer"
-                      >
-                        <Scissors className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                    {onMergeNextCue && hasNext && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onMergeNextCue(cue.id);
-                        }}
-                        title="Gộp với câu tiếp theo"
-                        className="p-1 text-[#7C8496] hover:text-[#38BDF8] cursor-pointer"
-                      >
-                        <Combine className="w-3.5 h-3.5" />
-                      </button>
-                    )}
                     <button
                       type="button"
                       onClick={(e) => {
@@ -638,6 +436,6 @@ export const CueListPanel: React.FC<CueListPanelProps> = ({
           })
         )}
       </div>
-    </aside>
+    </WrapperTag>
   );
 };

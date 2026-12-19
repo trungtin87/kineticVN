@@ -152,6 +152,71 @@ export function createDefaultProject(): StudioProject {
   };
 }
 
+export function createBlankProject(
+  name = 'Dự án mới',
+  template?: {
+    typography?: Partial<StudioProject['typography']>;
+    motion?: Partial<StudioProject['motion']>;
+    background?: Partial<StudioProject['background']>;
+    effects?: Partial<NonNullable<StudioProject['effects']>>;
+    progressBar?: Partial<NonNullable<StudioProject['progressBar']>>;
+  } | null
+): StudioProject {
+  const base = createDefaultProject();
+  const baseEffects = base.effects ?? {
+    vignette: 0.22,
+    filmGrain: 0.06,
+    scanlines: 0,
+    chromaticAberration: 0,
+    cameraFloat: false,
+    textCardOpacity: 0,
+    textCardColor: '#0B0C0F',
+  };
+  return {
+    ...base,
+    name: name.trim() || 'Dự án mới',
+    cues: [],
+    typography: template?.typography
+      ? { ...base.typography, ...template.typography }
+      : base.typography,
+    motion: template?.motion
+      ? { ...base.motion, ...template.motion }
+      : base.motion,
+    background: template?.background
+      ? {
+          ...base.background,
+          ...template.background,
+          voicePlaybackRate: 1.0,
+          voiceVolume: 1.0,
+        }
+      : {
+          ...base.background,
+          mode: 'preset',
+          voicePlaybackRate: 1.0,
+          voiceVolume: 1.0,
+        },
+    effects: template?.effects
+      ? { ...baseEffects, ...template.effects }
+      : baseEffects,
+    progressBar: template?.progressBar
+      ? {
+          enabled: true,
+          position: 'bottom',
+          style: 'glow',
+          color: base.typography.emphasisColor,
+          heightPx: 8,
+          trackColor: 'rgba(255,255,255,0.18)',
+          opacity: 0.9,
+          ...template.progressBar,
+        }
+      : base.progressBar,
+    durationSettings: {
+      ...DEFAULT_DURATION_SETTINGS,
+      timingMode: 'auto_by_cues',
+    },
+  };
+}
+
 /**
  * Generates a clean 15.6s rhythmic ambient electronic WAV file in memory
  * so the demo project has real audio, real waveform, and works with MP4/ProRes export immediately.

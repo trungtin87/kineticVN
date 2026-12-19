@@ -1,6 +1,18 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useThoiGianMuot } from '../utils/khoThoiGian';
-import { Check, Combine, Crosshair, RefreshCw, Scissors, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  Check,
+  Combine,
+  Copy,
+  Crosshair,
+  Maximize2,
+  Music,
+  Plus,
+  RefreshCw,
+  Scissors,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { ProjectTimingMode, SubtitleCue } from '../types/studio';
 import { formatTimecodeShort } from '../utils/srtParser';
 
@@ -20,10 +32,16 @@ interface TimelineDockProps {
   onSeek: (timeSec: number) => void;
   onSelectCue: (cueId: string) => void;
   onUpdateCueTiming: (cueId: string, startSec: number, endSec: number) => void;
+  onAddCue?: () => void;
+  onDuplicateCue?: (cueId: string) => void;
   onSplitCue?: (cueId: string) => void;
   onMergeNextCue?: (cueId: string) => void;
   onSyncCuesWithAudio?: () => void;
+  onShiftCuesOffset?: (deltaSec: number) => void;
+  onStretchCuesTempo?: (factor: number) => void;
+  onQuickUploadAudio?: (file: File) => void;
   audioSyncNeedsSync?: boolean;
+  audioSyncDeltaSec?: number;
   justSyncedAudio?: boolean;
   hasCustomVoiceAudio?: boolean;
   timingMode?: ProjectTimingMode;
@@ -39,10 +57,16 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
   onSeek,
   onSelectCue,
   onUpdateCueTiming,
+  onAddCue,
+  onDuplicateCue,
   onSplitCue,
   onMergeNextCue,
   onSyncCuesWithAudio,
+  onShiftCuesOffset,
+  onStretchCuesTempo,
+  onQuickUploadAudio,
   audioSyncNeedsSync = false,
+  audioSyncDeltaSec = 0,
   justSyncedAudio = false,
   hasCustomVoiceAudio = false,
   timingMode = 'auto_by_cues',
@@ -434,128 +458,231 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
 
   return (
     <footer
-      className={`h-48 lg:h-[var(--cao-timeline,10rem)] lg:max-h-[55dvh] bg-[#111318] lg:border-t border-white/8 px-3 lg:px-4 py-2 flex flex-col shrink-0 select-none ${className}`}
+      className={`h-[136px] md:h-[var(--cao-timeline,10rem)] md:max-h-[48dvh] bg-[#111318] border-t border-white/8 px-2.5 md:px-4 py-1.5 md:py-2 flex flex-col shrink-0 select-none min-w-0 ${className}`}
     >
-      {/* Compact Timeline Quick-Action Bar */}
-      {(onSplitCue || onMergeNextCue || onSyncCuesWithAudio) && (
-        <div className="flex items-center justify-between gap-2 pb-1.5 text-[11px]">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {onSplitCue && (
-              <button
-                type="button"
-                disabled={!canSplit}
-                onClick={() => activeTargetCue && onSplitCue(activeTargetCue.id)}
-                title="Tách câu tại vị trí kim phát (hoặc chia đôi câu đang chọn)"
-                className="px-2 py-1 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors"
-              >
-                <Scissors className="w-3 h-3 text-[#FF5A1F]" />
-                <span>Tách câu</span>
-              </button>
-            )}
-            {onMergeNextCue && (
-              <button
-                type="button"
-                disabled={!canMerge}
-                onClick={() => activeTargetCue && onMergeNextCue(activeTargetCue.id)}
-                title="Gộp câu đang chọn với câu ngay sau nó"
-                className="px-2 py-1 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors"
-              >
-                <Combine className="w-3 h-3 text-[#38BDF8]" />
-                <span>Gộp câu sau</span>
-              </button>
-            )}
-            {onSyncCuesWithAudio && cues.length > 0 && (() => {
-              const isAudioSynced = hasCustomVoiceAudio || timingMode !== 'auto_by_cues';
-              return (
-                <button
-                  type="button"
-                  onClick={onSyncCuesWithAudio}
-                  title={
-                    isAudioSynced
-                      ? 'Luôn lấy Audio làm chuẩn để căn chữ và word-timing khớp theo giọng đọc'
-                      : 'Chưa có Audio giọng nói — tạm ước lượng thời lượng từng câu theo độ dài chữ'
-                  }
-                  className={`px-2 py-1 rounded border flex items-center gap-1 cursor-pointer transition-colors ${
-                    justSyncedAudio
-                      ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
-                      : isAudioSynced && audioSyncNeedsSync
-                      ? 'bg-[#38BDF8]/18 hover:bg-[#38BDF8]/28 border-[#38BDF8]/60 text-[#E0F2FE]'
-                      : 'bg-[#171A21] hover:bg-[#222735] border-white/10 text-[#E2E5EC]'
-                  }`}
-                >
-                  {justSyncedAudio ? (
-                    <Check className="w-3 h-3 text-[#34D399]" />
-                  ) : (
-                    <RefreshCw className="w-3 h-3 text-[#38BDF8]" />
-                  )}
-                  <span>
-                    {justSyncedAudio
-                      ? isAudioSynced
-                        ? 'Đã cân chữ khớp Audio'
-                        : 'Đã ước lượng nhịp chữ'
-                      : isAudioSynced
-                      ? 'Đồng bộ chữ theo Audio'
-                      : 'Ước lượng nhịp từ chữ'}
-                  </span>
-                </button>
-              );
-            })()}
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            <span className="text-[10px] text-[#7C8496] hidden xl:inline mr-1">
-              Ctrl + lăn chuột / phím + − 0 để zoom · giữ Alt để tắt hút mốc
-            </span>
+      {/* Unified Timeline Toolbar (Single Source of Truth for cue edits & audio sync) */}
+      <div className="flex items-center justify-between gap-2 pb-1.5 text-[11px] min-w-0">
+        <div className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] min-w-0 flex-1 py-0.5">
+          {onAddCue && (
             <button
               type="button"
-              onClick={() => datThuPhong(thuPhong / BUOC_THU_PHONG)}
-              disabled={thuPhong <= 1.0001}
-              title="Thu nhỏ timeline (phím -)"
-              className="p-1 pointer-coarse:p-2 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] cursor-pointer disabled:cursor-not-allowed transition-colors"
+              onClick={onAddCue}
+              title="Thêm câu phụ đề mới ở cuối (phím N)"
+              className="px-2 py-1 bg-[#171A21] hover:bg-[#222735] border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
             >
-              <ZoomOut className="w-3.5 h-3.5" />
+              <Plus className="w-3 h-3 text-[#34D399]" />
+              <span>Thêm câu</span>
             </button>
-            <input
-              type="range"
-              min={0}
-              max={1000}
-              value={Math.round(
-                (Math.log(thuPhong) / Math.max(0.0001, Math.log(thuPhongToiDa))) * 1000
-              )}
-              onChange={(e) =>
-                datThuPhong(Math.exp((Number(e.target.value) / 1000) * Math.log(thuPhongToiDa)))
-              }
-              aria-label="Mức zoom timeline"
-              className="w-16 sm:w-24 accent-[#FF5A1F] cursor-pointer"
-            />
+          )}
+          {onDuplicateCue && (
             <button
               type="button"
-              onClick={() => datThuPhong(thuPhong * BUOC_THU_PHONG)}
-              disabled={thuPhong >= thuPhongToiDa - 0.0001}
-              title="Phóng to timeline (phím +)"
-              className="p-1 pointer-coarse:p-2 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] cursor-pointer disabled:cursor-not-allowed transition-colors"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={phongToiCauDangChon}
               disabled={!activeTargetCue}
-              title="Phóng vào câu đang chọn"
-              className="p-1 pointer-coarse:p-2 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] cursor-pointer disabled:cursor-not-allowed transition-colors"
+              onClick={() => activeTargetCue && onDuplicateCue(activeTargetCue.id)}
+              title="Nhân bản câu đang chọn"
+              className="px-2 py-1 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
             >
-              <Crosshair className="w-3.5 h-3.5 text-[#FF5A1F]" />
+              <Copy className="w-3 h-3 text-[#CBD5E1]" />
+              <span className="hidden sm:inline">Nhân bản</span>
             </button>
+          )}
+          {onSplitCue && (
             <button
               type="button"
-              onClick={() => datThuPhong(1)}
-              title="Vừa khung (phím 0)"
-              className="px-1.5 py-1 pointer-coarse:py-2 bg-[#171A21] hover:bg-[#222735] border border-white/10 rounded text-[10px] font-mono-tabular text-[#E2E5EC] cursor-pointer transition-colors min-w-[40px]"
+              disabled={!canSplit}
+              onClick={() => activeTargetCue && onSplitCue(activeTargetCue.id)}
+              title="Tách câu tại vị trí kim phát (phím S)"
+              className="px-2 py-1 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
             >
-              ×{thuPhong < 10 ? thuPhong.toFixed(1) : Math.round(thuPhong)}
+              <Scissors className="w-3 h-3 text-[#FF5A1F]" />
+              <span>Tách câu</span>
             </button>
-          </div>
+          )}
+          {onMergeNextCue && (
+            <button
+              type="button"
+              disabled={!canMerge}
+              onClick={() => activeTargetCue && onMergeNextCue(activeTargetCue.id)}
+              title="Gộp câu đang chọn với câu kế tiếp (phím J)"
+              className="px-2 py-1 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+            >
+              <Combine className="w-3 h-3 text-[#38BDF8]" />
+              <span className="hidden sm:inline">Gộp câu sau</span>
+            </button>
+          )}
+
+          {(onSyncCuesWithAudio || onShiftCuesOffset || onStretchCuesTempo) && cues.length > 0 && (
+            <span className="w-px h-4 bg-white/10 mx-0.5 shrink-0" aria-hidden="true" />
+          )}
+
+          {onSyncCuesWithAudio && cues.length > 0 && (() => {
+            const isAudioSynced = hasCustomVoiceAudio || timingMode !== 'auto_by_cues';
+            return (
+              <button
+                type="button"
+                onClick={onSyncCuesWithAudio}
+                title={
+                  isAudioSynced
+                    ? 'Luôn lấy Audio làm chuẩn duy nhất để căn chỉnh chữ và word-timing'
+                    : 'Chưa có Audio giọng nói — tạm ước lượng thời lượng từng câu theo độ dài chữ'
+                }
+                className={`px-2 py-1 rounded border flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                  justSyncedAudio
+                    ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
+                    : isAudioSynced && audioSyncNeedsSync
+                    ? 'bg-[#38BDF8]/18 hover:bg-[#38BDF8]/28 border-[#38BDF8]/60 text-[#E0F2FE]'
+                    : 'bg-[#171A21] hover:bg-[#222735] border-white/10 text-[#E2E5EC]'
+                }`}
+              >
+                {justSyncedAudio ? (
+                  <Check className="w-3 h-3 text-[#34D399]" />
+                ) : (
+                  <RefreshCw className="w-3 h-3 text-[#38BDF8]" />
+                )}
+                <span>
+                  {justSyncedAudio
+                    ? isAudioSynced
+                      ? 'Đã cân theo Audio'
+                      : 'Đã ước lượng nhịp'
+                    : isAudioSynced
+                    ? 'Đồng bộ chữ theo Audio'
+                    : 'Ước lượng nhịp từ chữ'}
+                </span>
+                {!justSyncedAudio && isAudioSynced && audioSyncNeedsSync && (
+                  <span className="text-[10px] font-mono-tabular px-1 rounded bg-[#38BDF8]/25 text-[#BAE6FD]">
+                    {Math.abs(audioSyncDeltaSec) >= 0.1
+                      ? `${audioSyncDeltaSec > 0 ? '+' : ''}${audioSyncDeltaSec.toFixed(1)}s`
+                      : '!'}
+                  </span>
+                )}
+              </button>
+            );
+          })()}
+
+          {onShiftCuesOffset && cues.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() => onShiftCuesOffset(-0.2)}
+                title="Dịch tinh toàn bộ phụ đề sớm hơn 0.2s (giữ nguyên độ dài khớp Audio)"
+                className="px-1.5 py-1 bg-[#171A21] hover:bg-[#222735] border border-white/10 rounded text-[10px] font-mono-tabular text-[#CBD5E1] hover:text-white cursor-pointer whitespace-nowrap shrink-0"
+              >
+                -0.2s
+              </button>
+              <button
+                type="button"
+                onClick={() => onShiftCuesOffset(0.2)}
+                title="Dịch tinh toàn bộ phụ đề trễ hơn 0.2s (giữ nguyên độ dài khớp Audio)"
+                className="px-1.5 py-1 bg-[#171A21] hover:bg-[#222735] border border-white/10 rounded text-[10px] font-mono-tabular text-[#CBD5E1] hover:text-white cursor-pointer whitespace-nowrap shrink-0"
+              >
+                +0.2s
+              </button>
+            </>
+          )}
+
+          {!hasCustomVoiceAudio && onStretchCuesTempo && cues.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() => onStretchCuesTempo(0.92)}
+                title="Thu gọn nhịp chữ nhanh hơn 8% (chỉ áp dụng khi chưa có Audio riêng)"
+                className="px-1.5 py-1 bg-[#171A21] hover:bg-[#222735] border border-white/10 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Thu -8%
+              </button>
+              <button
+                type="button"
+                onClick={() => onStretchCuesTempo(1.08)}
+                title="Kéo giãn nhịp chữ chậm lại +8% (chỉ áp dụng khi chưa có Audio riêng)"
+                className="px-1.5 py-1 bg-[#171A21] hover:bg-[#38BDF8]/18 border border-[#38BDF8]/30 rounded text-[10px] font-mono-tabular text-[#BAE6FD] hover:text-white cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Giãn +8%
+              </button>
+            </>
+          )}
+
+          {!hasCustomVoiceAudio && cues.length > 0 && (
+            onQuickUploadAudio ? (
+              <label
+                title="Bấm để tải file giọng nói Audio lên và khóa chuẩn đồng bộ"
+                className="ml-1 px-2 py-0.5 rounded bg-amber-500/12 hover:bg-amber-500/20 border border-amber-400/35 text-[10px] text-amber-200 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Music className="w-3 h-3 text-amber-300 shrink-0" />
+                <span>Đang ước lượng thời gian theo chữ — tải Audio để khóa chuẩn</span>
+                <input
+                  type="file"
+                  accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) onQuickUploadAudio(file);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            ) : (
+              <span className="ml-1 px-2 py-0.5 rounded bg-amber-500/12 border border-amber-400/30 text-[10px] text-amber-200 whitespace-nowrap shrink-0">
+                Đang ước lượng thời gian theo chữ — tải Audio để khóa chuẩn
+              </span>
+            )
+          )}
         </div>
-      )}
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => datThuPhong(thuPhong / BUOC_THU_PHONG)}
+            disabled={thuPhong <= 1.0001}
+            title="Thu nhỏ timeline (phím -)"
+            className="p-1 pointer-coarse:p-2 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] cursor-pointer disabled:cursor-not-allowed transition-colors"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={1000}
+            value={Math.round(
+              (Math.log(thuPhong) / Math.max(0.0001, Math.log(thuPhongToiDa))) * 1000
+            )}
+            onChange={(e) =>
+              datThuPhong(Math.exp((Number(e.target.value) / 1000) * Math.log(thuPhongToiDa)))
+            }
+            aria-label="Mức zoom timeline"
+            className="w-14 sm:w-20 accent-[#FF5A1F] cursor-pointer"
+          />
+          <button
+            type="button"
+            onClick={() => datThuPhong(thuPhong * BUOC_THU_PHONG)}
+            disabled={thuPhong >= thuPhongToiDa - 0.0001}
+            title="Phóng to timeline (phím +)"
+            className="p-1 pointer-coarse:p-2 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] cursor-pointer disabled:cursor-not-allowed transition-colors"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={phongToiCauDangChon}
+            disabled={!activeTargetCue}
+            title="Phóng vào câu đang chọn"
+            className="p-1 pointer-coarse:p-2 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] cursor-pointer disabled:cursor-not-allowed transition-colors"
+          >
+            <Crosshair className="w-3.5 h-3.5 text-[#FF5A1F]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => datThuPhong(1)}
+            title="Vừa khung hình (Fit · phím 0)"
+            className="px-2 py-1 pointer-coarse:py-2 bg-[#171A21] hover:bg-[#222735] border border-white/10 rounded text-[10px] font-medium text-[#E2E5EC] flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+          >
+            <Maximize2 className="w-3 h-3 text-[#38BDF8]" />
+            <span className="hidden sm:inline">Fit</span>
+            <span className="font-mono-tabular text-[#9BA3B4]">
+              ×{thuPhong < 10 ? thuPhong.toFixed(1) : Math.round(thuPhong)}
+            </span>
+          </button>
+        </div>
+      </div>
 
       <div
         ref={cuonRef}

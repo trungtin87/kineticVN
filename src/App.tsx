@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AudioWaveform, Captions, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { CueListPanel } from './components/CueListPanel';
+import { Captions, Layers, Type, Wand2 } from 'lucide-react';
 import { AiDirectorModal } from './components/AiDirectorModal';
 import { DuongKeoCoGian } from './components/DuongKeoCoGian';
 import { ExportModal } from './components/ExportModal';
@@ -48,17 +47,32 @@ import {
   buildWaveformPeaks,
   sampleAudioEnergy,
 } from './utils/audioEnvelope';
-import { createDefaultProject, generateDemoAudioWavBlob } from './utils/demoProject';
+import {
+  createBlankProject,
+  createDefaultProject,
+  generateDemoAudioWavBlob,
+} from './utils/demoProject';
 import { ensureGoogleFontLoaded, onFontLoaded, preloadProjectFonts } from './utils/googleFonts';
 import { useProjectHistory } from './hooks/useProjectHistory';
 import { requestPersistentStorage } from './utils/offlineManager';
 import {
   clearAutosaveSnapshot,
+  CustomStyleTemplateRecord,
+  deleteCustomTemplate,
+  deleteSavedProject,
   exportProjectJsonBlob,
+  getDefaultNewProjectTemplateId,
+  listCustomTemplates,
+  listSavedProjects,
   loadAutosaveSnapshot,
   parseProjectJsonText,
+  renameSavedProject,
   saveAutosaveProjectMeta,
+  saveCustomTemplate,
+  SavedProjectRecord,
+  saveNamedProject,
   saveOfflineMediaBlob,
+  setDefaultNewProjectTemplateId,
 } from './utils/projectStorage';
 import {
   exportSrt,
@@ -84,7 +98,7 @@ import {
 } from './utils/storyboardParser';
 import { STYLE_TEMPLATES, StyleTemplate } from './utils/styleTemplates';
 
-type MobileSection = 'cues' | 'cueEdit' | 'style' | 'timeline';
+const RIGHT_PANEL_STORAGE_KEY = 'hoattu.rightPanelOpen.v1';
 
 const DEFAULT_WATERMARK: WatermarkConfig = {
   enabled: false,
@@ -137,10 +151,30 @@ export default function App() {
   } = useProjectHistory<StudioProject>(() => createDefaultProject());
 
   const [selectedCueId, setSelectedCueId] = useState<string | null>('demo-1');
-  const [activeTab, setActiveTab] = useState<InspectorTab>('cue');
-  const [mobileSection, setMobileSection] = useState<MobileSection>('cues');
+  const [activeTab, setActiveTab] = useState<InspectorTab>('subtitles');
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
+  const [rightPanelOpen, setRightPanelOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      const saved = window.localStorage.getItem(RIGHT_PANEL_STORAGE_KEY);
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [quickEmphasizeMode, setQuickEmphasizeMode] = useState(true);
+  const [subtitleQuery, setSubtitleQuery] = useState('');
   const [autosaveStatus, setAutosaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [savedProjects, setSavedProjects] = useState<SavedProjectRecord[]>([]);
+  const [customTemplates, setCustomTemplates] = useState<CustomStyleTemplateRecord[]>([]);
+  const [defaultNewTemplateId, setDefaultNewTemplateIdState] = useState<string | null>(() =>
+    getDefaultNewProjectTemplateId()
+  );
 
   const [currentTimeSec, setCurrentTimeSec] = useState(0.95);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -204,12 +238,6 @@ export default function App() {
     requestPersistentStorage().catch(() => {});
   }, []);
 
-  const [rongTrai, datRongTrai, datLaiRongTrai] = useKichThuocPanel(
-    'kinetic.rongTrai.v1',
-    320,
-    240,
-    520
-  );
   const [rongPhai, datRongPhai, datLaiRongPhai] = useKichThuocPanel(
     'kinetic.rongPhai.v1',
     368,
@@ -225,10 +253,59 @@ export default function App() {
 
   useEffect(() => {
     const rootStyle = document.documentElement.style;
-    rootStyle.setProperty('--rong-trai', `${rongTrai}px`);
     rootStyle.setProperty('--rong-phai', `${rongPhai}px`);
     rootStyle.setProperty('--cao-timeline', `${caoTimeline}px`);
-  }, [rongTrai, rongPhai, caoTimeline]);
+  }, [rongPhai, caoTimeline]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    if (mq.addEventListener) {
+      mq.addEventListener('change', sync);
+      return () => mq.removeEventListener('change', sync);
+    }
+    mq.addListener(sync);
+    return () => mq.removeListener(sync);
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(RIGHT_PANEL_STORAGE_KEY, rightPanelOpen ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }, [rightPanelOpen]);
+
+  const isMobileNow = () =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : isMobileViewport;
+
+  const openPanelTab = useCallback((tab: InspectorTab) => {
+    setActiveTab(tab);
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setMobileDrawerOpen(true);
+    } else {
+      setRightPanelOpen(true);
+    }
+  }, []);
+
+  const openSubtitlesPanel = useCallback(() => {
+    setActiveTab('subtitles');
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setMobileDrawerOpen(true);
+    } else {
+      setRightPanelOpen(true);
+    }
+  }, []);
+
+  const toggleRightPanel = useCallback(() => {
+    if (isMobileNow()) {
+      setMobileDrawerOpen((v) => !v);
+    } else {
+      setRightPanelOpen((v) => !v);
+    }
+  }, [isMobileViewport]);
 
   useEffect(() => {
     isPreviewingSoundscapeRef.current = isPreviewingSoundscape;
@@ -314,8 +391,16 @@ export default function App() {
     let cancelled = false;
 
     const init = async () => {
-      const snap = await loadAutosaveSnapshot();
+      const [snap, projectsList, templatesList] = await Promise.all([
+        loadAutosaveSnapshot(),
+        listSavedProjects(),
+        listCustomTemplates(),
+      ]);
       if (cancelled) return;
+
+      setSavedProjects(projectsList);
+      setCustomTemplates(templatesList);
+      setDefaultNewTemplateIdState(getDefaultNewProjectTemplateId());
 
       if (snap) {
         resetHistory(snap.project);
@@ -323,9 +408,20 @@ export default function App() {
         if (snap.project.watermark?.imageDataUrl) {
           preloadWatermarkImage(snap.project.watermark.imageDataUrl);
         }
+        const isBlankAutoProject =
+          snap.project.cues.length === 0 &&
+          !snap.audioBlob &&
+          snap.project.durationSettings?.timingMode === 'auto_by_cues';
         if (snap.audioBlob) {
           lastPersistedVoiceRef.current = snap.audioBlob;
           await loadAudioBlob(snap.audioBlob, snap.audioName ?? null);
+        } else if (isBlankAutoProject) {
+          lastPersistedVoiceRef.current = null;
+          setAudioBlob(null);
+          setAudioName(null);
+          setAudioDurationSec(0);
+          setAudioEnvelope(null);
+          setWaveformPeaks(null);
         } else {
           lastPersistedVoiceRef.current = null;
           await loadAudioBlob(generateDemoAudioWavBlob(15.6), null);
@@ -993,6 +1089,7 @@ export default function App() {
       }));
       setSelectedCueId(parsed[0].id);
       seekTo(parsed[0].startSec + 0.05);
+      openSubtitlesPanel();
     }
   };
 
@@ -1007,6 +1104,7 @@ export default function App() {
       }));
       setSelectedCueId(parsed[0].id);
       seekTo(parsed[0].startSec + 0.05);
+      openSubtitlesPanel();
     }
   };
 
@@ -1019,6 +1117,7 @@ export default function App() {
       }));
       setSelectedCueId(parsed[0].id);
       seekTo(parsed[0].startSec + 0.05);
+      openSubtitlesPanel();
     }
   };
 
@@ -1043,6 +1142,7 @@ export default function App() {
       }));
       setSelectedCueId(parsed[0].id);
       seekTo(parsed[0].startSec + 0.05);
+      openSubtitlesPanel();
     }
   };
 
@@ -1060,6 +1160,7 @@ export default function App() {
     }));
     setSelectedCueId(result.cues[0].id);
     seekTo(result.cues[0].startSec + 0.05);
+    openSubtitlesPanel();
   };
 
   const handleUploadAudioFile = useCallback(
@@ -1091,6 +1192,7 @@ export default function App() {
             },
           };
         });
+        openSubtitlesPanel();
         if (syncBadgeTimerRef.current) window.clearTimeout(syncBadgeTimerRef.current);
         setJustSyncedAudio(true);
         syncBadgeTimerRef.current = window.setTimeout(() => {
@@ -1098,7 +1200,7 @@ export default function App() {
         }, 2400);
       }
     },
-    [ensurePersistOnce, loadAudioBlob, setProject]
+    [ensurePersistOnce, loadAudioBlob, openSubtitlesPanel, setProject]
   );
 
   const handleApplyWasmTtsAudio = (
@@ -1130,6 +1232,7 @@ export default function App() {
       khoThoiGian.dat(syncedCues[0].startSec + 0.05);
       setCurrentTimeSec(syncedCues[0].startSec + 0.05);
     }
+    openSubtitlesPanel();
     if (syncBadgeTimerRef.current) window.clearTimeout(syncBadgeTimerRef.current);
     setJustSyncedAudio(true);
     syncBadgeTimerRef.current = window.setTimeout(() => {
@@ -1892,8 +1995,7 @@ export default function App() {
     };
     setProject((p) => ({ ...p, cues: [...p.cues, newCue] }));
     setSelectedCueId(newCue.id);
-    setActiveTab('cue');
-    setMobileSection('cueEdit');
+    openPanelTab('cue');
     seekTo(startSec + 0.1);
   };
 
@@ -1907,6 +2009,191 @@ export default function App() {
     }
   };
 
+  const clearVoiceAudioState = () => {
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+    if (audioElRef.current) {
+      audioElRef.current.pause();
+      audioElRef.current.removeAttribute('src');
+      audioElRef.current.load();
+    }
+    lastPersistedVoiceRef.current = null;
+    setAudioBlob(null);
+    setAudioName(null);
+    setAudioDurationSec(0);
+    setAudioEnvelope(null);
+    setWaveformPeaks(null);
+  };
+
+  const handleDuplicateCue = (cueId: string) => {
+    const idx = project.cues.findIndex((c) => c.id === cueId);
+    if (idx < 0) return;
+    const source = project.cues[idx];
+    const duration = Math.max(0.4, source.endSec - source.startSec);
+    const startSec = Number((source.endSec + 0.1).toFixed(2));
+    const endSec = Number((startSec + duration).toFixed(2));
+    const clonedWordStyles: Record<number, WordStyleOverride> = {};
+    for (const [k, v] of Object.entries(source.wordStyles)) {
+      clonedWordStyles[Number(k)] = { ...v };
+    }
+    const newCue: SubtitleCue = {
+      ...source,
+      id: `cue-${Date.now()}`,
+      startSec,
+      endSec,
+      wordStyles: clonedWordStyles,
+      wordTimings: null,
+      customPos: source.customPos ? { ...source.customPos } : source.customPos,
+    };
+    setProject((p) => {
+      const next = [...p.cues];
+      next.splice(idx + 1, 0, newCue);
+      return {
+        ...p,
+        cues: next.map((c, i) => ({ ...c, index: i + 1 })),
+      };
+    });
+    setSelectedCueId(newCue.id);
+    openPanelTab('cue');
+    seekTo(startSec + Math.min(0.15, duration * 0.25));
+  };
+
+  const handleNewBlankProject = (overrideTemplate?: StyleTemplate | null) => {
+    setIsPlaying(false);
+    handleClearBgVideo();
+    handleClearBgAudio();
+    clearVoiceAudioState();
+    const resolvedTpl =
+      overrideTemplate !== undefined
+        ? overrideTemplate
+        : defaultNewTemplateId
+        ? customTemplates.find((t) => t.id === defaultNewTemplateId) || null
+        : null;
+    if (resolvedTpl?.typography?.fontFamily) {
+      ensureGoogleFontLoaded(resolvedTpl.typography.fontFamily);
+    }
+    const blank = createBlankProject('Dự án mới', resolvedTpl || undefined);
+    resetHistory(blank);
+    setActiveProjectId(null);
+    setSelectedCueId(null);
+    openSubtitlesPanel();
+    seekTo(0);
+    void saveAutosaveProjectMeta({
+      project: blank,
+      audioName: null,
+      bgVideoName: null,
+      bgAudioName: null,
+      hasCustomBgAudio: false,
+      savedAt: Date.now(),
+    });
+  };
+
+  const handleSaveProject = async () => {
+    const now = Date.now();
+    const id = activeProjectId || `proj-${now}`;
+    const existing = savedProjects.find((r) => r.id === id);
+    const cleanName = (project.name || 'Dự án chưa đặt tên').trim() || 'Dự án chưa đặt tên';
+    const record: SavedProjectRecord = {
+      id,
+      name: cleanName,
+      project: { ...project, name: cleanName },
+      audioName: audioName || null,
+      cuesCount: project.cues.length,
+      durationSec: totalDurationSec,
+      aspectRatio: project.aspectRatio,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    await saveNamedProject(record);
+    setActiveProjectId(id);
+    setSavedProjects(await listSavedProjects());
+  };
+
+  const handleOpenSavedProject = (record: SavedProjectRecord) => {
+    setIsPlaying(false);
+    const loadedProject = record.project;
+    if (loadedProject.watermark?.imageDataUrl) {
+      preloadWatermarkImage(loadedProject.watermark.imageDataUrl);
+    }
+    const matchesCurrentAudio =
+      Boolean(record.audioName && audioName && record.audioName === audioName);
+    if (!matchesCurrentAudio) {
+      clearVoiceAudioState();
+    }
+    resetHistory(loadedProject);
+    setActiveProjectId(record.id);
+    const firstCue = loadedProject.cues[0] ?? null;
+    setSelectedCueId(firstCue?.id ?? null);
+    setActiveTab('cue');
+    seekTo(firstCue ? firstCue.startSec + 0.05 : 0);
+  };
+
+  const handleRenameSavedProject = async (id: string, newName: string) => {
+    const clean = newName.trim();
+    if (!clean) return;
+    await renameSavedProject(id, clean);
+    setSavedProjects(await listSavedProjects());
+    if (id === activeProjectId) {
+      setProject((p) => ({ ...p, name: clean }), { coalesceKey: 'project-name' });
+    }
+  };
+
+  const handleDeleteSavedProject = async (id: string) => {
+    await deleteSavedProject(id);
+    setSavedProjects(await listSavedProjects());
+    if (id === activeProjectId) {
+      setActiveProjectId(null);
+    }
+  };
+
+  const handleSaveAsTemplate = async (name: string, desc: string, applyForNew: boolean) => {
+    const cleanName = name.trim() || `Mẫu ${project.name || 'Hoạt Tự'}`.slice(0, 40);
+    const now = Date.now();
+    const id = `tpl-${now}`;
+    const bgPatch = { ...project.background };
+    // Avoid persisting ephemeral media playback flags into reusable templates
+    if (bgPatch.mode === 'video') {
+      bgPatch.mode = 'preset';
+    }
+    const tpl: CustomStyleTemplateRecord = {
+      id,
+      name: cleanName,
+      desc: desc.trim() || `Font ${project.typography.fontFamily} • nhấn ${project.typography.emphasisColor}`,
+      category: 'viral',
+      swatch: [
+        project.background.primaryColor || '#0D111A',
+        project.typography.emphasisColor || '#FF5A1F',
+        project.typography.baseColor || '#F8FAFC',
+      ],
+      typography: { ...project.typography },
+      motion: { ...project.motion },
+      background: bgPatch,
+      effects: { ...project.effects },
+      progressBar: project.progressBar ? { ...project.progressBar } : undefined,
+      createdAt: now,
+      isCustom: true,
+    };
+    await saveCustomTemplate(tpl);
+    if (applyForNew) {
+      setDefaultNewProjectTemplateId(id);
+      setDefaultNewTemplateIdState(id);
+    }
+    setCustomTemplates(await listCustomTemplates());
+  };
+
+  const handleDeleteCustomTemplate = async (id: string) => {
+    await deleteCustomTemplate(id);
+    setCustomTemplates(await listCustomTemplates());
+    setDefaultNewTemplateIdState(getDefaultNewProjectTemplateId());
+  };
+
+  const handleSetDefaultNewTemplate = (id: string | null) => {
+    setDefaultNewProjectTemplateId(id);
+    setDefaultNewTemplateIdState(id);
+  };
+
   const handleResetDemo = () => {
     setIsPlaying(false);
     clearAutosaveSnapshot();
@@ -1914,6 +2201,7 @@ export default function App() {
     handleClearBgAudio();
     const demo = createDefaultProject();
     resetHistory(demo);
+    setActiveProjectId(null);
     setSelectedCueId(demo.cues[0]?.id ?? null);
     const demoWav = generateDemoAudioWavBlob(15.6);
     loadAudioBlob(demoWav, null);
@@ -2060,6 +2348,9 @@ export default function App() {
         } else if (isFullscreen) {
           e.preventDefault();
           setIsFullscreen(false);
+        } else if (mobileDrawerOpen) {
+          e.preventDefault();
+          setMobileDrawerOpen(false);
         }
         return;
       }
@@ -2127,6 +2418,11 @@ export default function App() {
           redo();
           return;
         }
+        if (key === 'b') {
+          e.preventDefault();
+          toggleRightPanel();
+          return;
+        }
         return;
       }
 
@@ -2175,11 +2471,16 @@ export default function App() {
 
       const lower = e.key.toLowerCase();
       if (lower === '1') {
-        setActiveTab('cue');
+        openPanelTab('subtitles');
       } else if (lower === '2') {
-        setActiveTab('typography');
+        openPanelTab('cue');
       } else if (lower === '3') {
-        setActiveTab('background');
+        openPanelTab('typography');
+      } else if (lower === '4') {
+        openPanelTab('background');
+      } else if (lower === 'p') {
+        e.preventDefault();
+        toggleRightPanel();
       } else if (lower === 'l') {
         setIsLooping((v) => !v);
       } else if (lower === 'm') {
@@ -2217,12 +2518,12 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  const handleMobileTabSelect = (section: MobileSection) => {
-    setMobileSection(section);
-    if (section === 'cueEdit') {
-      setActiveTab('cue');
-    } else if (section === 'style' && activeTab === 'cue') {
-      setActiveTab('typography');
+  const handleMobileTabSelect = (tab: InspectorTab) => {
+    if (mobileDrawerOpen && activeTab === tab) {
+      setMobileDrawerOpen(false);
+    } else {
+      setActiveTab(tab);
+      setMobileDrawerOpen(true);
     }
   };
 
@@ -2233,11 +2534,24 @@ export default function App() {
 
       <TopBar
         projectName={project.name}
+        activeProjectId={activeProjectId}
+        savedProjects={savedProjects}
+        cuesCount={project.cues.length}
+        hasCustomVoiceAudio={hasCustomVoiceAudio}
+        exportFps={30}
         onProjectNameChange={(name) =>
           setProject((p) => ({ ...p, name }), { coalesceKey: 'project-name' })
         }
+        onNewBlankProject={() => handleNewBlankProject()}
+        onSaveProject={handleSaveProject}
+        onOpenProject={handleOpenSavedProject}
+        onRenameProject={handleRenameSavedProject}
+        onDeleteProject={handleDeleteSavedProject}
+        onSaveAsTemplate={handleSaveAsTemplate}
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={openPanelTab}
+        isPanelOpen={isMobileViewport ? mobileDrawerOpen : rightPanelOpen}
+        onTogglePanel={toggleRightPanel}
         aspectRatio={project.aspectRatio}
         onAspectRatioChange={(aspectRatio: AspectRatioId) =>
           setProject((p) => ({ ...p, aspectRatio }))
@@ -2251,10 +2565,6 @@ export default function App() {
         onImportProjectJson={handleImportProjectJson}
         onOpenImport={() => setImportOpen(true)}
         onOpenTemplates={() => setTemplatesOpen(true)}
-        onOpenAiDirector={() => {
-          setIsPlaying(false);
-          setAiDirectorOpen(true);
-        }}
         onResetDemo={handleResetDemo}
         onOpenProjectSettings={() => setProjectSettingsOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
@@ -2278,65 +2588,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Responsive Studio Workspace: 3-column on desktop (lg+), stacked preview + tabbed drawer on mobile */}
-      <main className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
-        <CueListPanel
-          cues={project.cues}
-          selectedCueId={selectedCueId}
-          currentTimeSec={currentTimeSec}
-          audioName={audioName}
-          hasCustomVoiceAudio={hasCustomVoiceAudio}
-          audioDurationSec={effectiveAudioDurationSec}
-          totalDurationSec={totalDurationSec}
-          timingMode={durationSettings.timingMode}
-          onOpenProjectSettings={() => setProjectSettingsOpen(true)}
-          voicePlaybackRate={voicePlaybackRate}
-          onChangeVoicePlaybackRate={handleVoicePlaybackRateChange}
-          onSyncCuesWithAudio={handleSyncCuesWithAudio}
-          onShiftCuesOffset={handleShiftCuesOffset}
-          onStretchCuesTempo={handleStretchCuesTempo}
-          audioSyncNeedsSync={audioSyncInfo.needsSync}
-          audioSyncDeltaSec={audioSyncInfo.deltaSec}
-          justSyncedAudio={justSyncedAudio}
-          emphasisDefaultColor={project.typography.emphasisColor}
-          onSelectCue={(id, shouldSeek) => {
-            setSelectedCueId(id);
-            setActiveTab('cue');
-            setMobileSection('cueEdit');
-            if (shouldSeek) {
-              const target = project.cues.find((c) => c.id === id);
-              if (target) {
-                seekTo(target.startSec + Math.min(0.35, (target.endSec - target.startSec) * 0.4));
-              }
-            }
-          }}
-          onQuickToggleWord={handleQuickToggleWord}
-          onAddCue={handleAddCue}
-          onDeleteCue={handleDeleteCue}
-          onSplitCue={handleSplitCue}
-          onMergeNextCue={handleMergeNextCue}
-          onExportSrt={handleExportSrt}
-          onOpenImport={() => setImportOpen(true)}
-          onOpenAiDirector={() => {
-            setIsPlaying(false);
-            setAiDirectorOpen(true);
-          }}
-          onOpenWasmTts={() => {
-            setIsPlaying(false);
-            setWasmTtsOpen(true);
-          }}
-          onQuickUploadSrt={handleUploadSrtFile}
-          onQuickUploadAudio={handleUploadAudioFile}
-          className={mobileSection === 'cues' ? 'flex-1 lg:flex-none' : 'hidden lg:flex'}
-        />
-
-        <DuongKeoCoGian
-          huong="ngang"
-          onKeo={(dx) => datRongTrai((w) => w + dx)}
-          onDatLai={datLaiRongTrai}
-          nhan="Đổi độ rộng danh sách câu"
-          className="hidden lg:block"
-        />
+      {/* Unified Studio Workspace: Preview + single collapsible right panel (md+) or bottom drawer (<768px) */}
+      <main className="flex-1 flex flex-row min-h-0 min-w-0 overflow-hidden relative">
 
         <PreviewStage
           project={project}
@@ -2376,8 +2629,7 @@ export default function App() {
           onQuickSelectCue={handleQuickSelectCue}
           onOpenCueEditor={(cueId) => {
             handleQuickSelectCue(cueId);
-            setActiveTab('cue');
-            setMobileSection('cueEdit');
+            openPanelTab('cue');
           }}
           showGuides={showSafeGuides}
           onToggleGuides={() => setShowSafeGuides((v) => !v)}
@@ -2385,17 +2637,28 @@ export default function App() {
           onToggleFullscreen={() => setIsFullscreen((v) => !v)}
         />
 
-        <DuongKeoCoGian
-          huong="ngang"
-          onKeo={(dx) => datRongPhai((w) => w - dx)}
-          onDatLai={datLaiRongPhai}
-          nhan="Đổi độ rộng bảng chỉnh sửa"
-          className="hidden lg:block"
-        />
+        {rightPanelOpen && (
+          <DuongKeoCoGian
+            huong="ngang"
+            onKeo={(dx) => datRongPhai((w) => w - dx)}
+            onDatLai={datLaiRongPhai}
+            nhan="Đổi độ rộng bảng chỉnh sửa"
+            className="hidden md:block"
+          />
+        )}
+
+        {isMobileViewport && mobileDrawerOpen && (
+          <button
+            type="button"
+            aria-label="Đóng bảng thuộc tính"
+            onClick={() => setMobileDrawerOpen(false)}
+            className="fixed inset-0 bg-black/50 z-20 md:hidden cursor-pointer"
+          />
+        )}
 
         <InspectorPanel
           activeTab={activeTab}
-          onTabChange={setActiveTab}
+          onTabChange={(tab) => openPanelTab(tab)}
           selectedCue={selectedCue}
           cues={project.cues}
           currentTimeSec={currentTimeSec}
@@ -2522,45 +2785,44 @@ export default function App() {
           onClearBgVideo={handleClearBgVideo}
           onUploadBgAudio={handleUploadBgAudio}
           onClearBgAudio={handleClearBgAudio}
+          isCollapsed={!isMobileViewport && !rightPanelOpen}
+          onToggleCollapse={toggleRightPanel}
+          onCloseMobileDrawer={isMobileViewport ? () => setMobileDrawerOpen(false) : undefined}
+          audioName={audioName}
+          audioDurationSec={effectiveAudioDurationSec}
+          onOpenProjectSettings={() => setProjectSettingsOpen(true)}
+          onSelectCue={(id, shouldSeek) => {
+            setSelectedCueId(id);
+            if (shouldSeek) {
+              const target = project.cues.find((c) => c.id === id);
+              if (target) {
+                seekTo(target.startSec + Math.min(0.35, (target.endSec - target.startSec) * 0.4));
+              }
+            }
+          }}
+          onQuickToggleWord={handleQuickToggleWord}
+          onAddCue={handleAddCue}
+          onDeleteCue={handleDeleteCue}
+          onExportSrt={handleExportSrt}
+          onOpenImport={() => setImportOpen(true)}
+          onOpenWasmTts={() => {
+            setIsPlaying(false);
+            setWasmTtsOpen(true);
+          }}
+          onQuickUploadSrt={handleUploadSrtFile}
+          onQuickUploadAudio={handleUploadAudioFile}
+          quickEmphasizeMode={quickEmphasizeMode}
+          onToggleQuickEmphasizeMode={() => setQuickEmphasizeMode((v) => !v)}
+          subtitleQuery={subtitleQuery}
+          onSubtitleQueryChange={setSubtitleQuery}
           className={
-            mobileSection === 'cueEdit' || mobileSection === 'style'
-              ? 'flex-1 lg:flex-none'
-              : 'hidden lg:flex'
+            isMobileViewport
+              ? mobileDrawerOpen
+                ? 'fixed inset-x-0 bottom-12 z-30 h-[58dvh] max-h-[62dvh] rounded-t-xl border-t border-white/15 shadow-2xl overflow-hidden'
+                : 'hidden'
+              : ''
           }
         />
-
-        {/* Mobile Timeline Tab Container */}
-        {mobileSection === 'timeline' && (
-          <div className="flex-1 flex flex-col justify-center bg-[#111318] lg:hidden min-h-0">
-            <TimelineDock
-              khoaDuAn={project.name}
-              cues={project.cues}
-              selectedCueId={selectedCueId}
-              totalDurationSec={totalDurationSec}
-              audioDurationSec={isVoiceAudioActive ? effectiveAudioDurationSec : totalDurationSec}
-              waveformPeaks={isVoiceAudioActive ? waveformPeaks : null}
-              onSeek={(t) => {
-                setIsPlaying(false);
-                seekTo(t);
-              }}
-              onSelectCue={(id) => {
-                setSelectedCueId(id);
-                setActiveTab('cue');
-              }}
-              onUpdateCueTiming={(cueId, startSec, endSec) =>
-                handleUpdateCue(cueId, { startSec, endSec }, `tl-drag-${cueId}`)
-              }
-              onSplitCue={handleSplitCue}
-              onMergeNextCue={handleMergeNextCue}
-              onSyncCuesWithAudio={handleSyncCuesWithAudio}
-              audioSyncNeedsSync={audioSyncInfo.needsSync}
-              justSyncedAudio={justSyncedAudio}
-              hasCustomVoiceAudio={hasCustomVoiceAudio}
-              timingMode={durationSettings.timingMode}
-              className="flex-1 h-auto"
-            />
-          </div>
-        )}
       </main>
 
       <DuongKeoCoGian
@@ -2568,10 +2830,10 @@ export default function App() {
         onKeo={(dy) => datCaoTimeline((h) => h - dy)}
         onDatLai={datLaiCaoTimeline}
         nhan="Đổi chiều cao Timeline"
-        className="hidden lg:block"
+        className="hidden md:block"
       />
 
-      {/* Desktop Bottom Timeline Dock */}
+      {/* Single Shared Timeline Dock (Desktop + Mobile) */}
       <TimelineDock
         khoaDuAn={project.name}
         cues={project.cues}
@@ -2585,68 +2847,76 @@ export default function App() {
         }}
         onSelectCue={(id) => {
           setSelectedCueId(id);
-          setActiveTab('cue');
+          if (!isMobileViewport) {
+            setActiveTab('cue');
+          }
         }}
         onUpdateCueTiming={(cueId, startSec, endSec) =>
           handleUpdateCue(cueId, { startSec, endSec }, `tl-drag-${cueId}`)
         }
+        onAddCue={handleAddCue}
+        onDuplicateCue={handleDuplicateCue}
         onSplitCue={handleSplitCue}
         onMergeNextCue={handleMergeNextCue}
         onSyncCuesWithAudio={handleSyncCuesWithAudio}
+        onShiftCuesOffset={handleShiftCuesOffset}
+        onStretchCuesTempo={handleStretchCuesTempo}
+        onQuickUploadAudio={handleUploadAudioFile}
         audioSyncNeedsSync={audioSyncInfo.needsSync}
+        audioSyncDeltaSec={audioSyncInfo.deltaSec}
         justSyncedAudio={justSyncedAudio}
         hasCustomVoiceAudio={hasCustomVoiceAudio}
         timingMode={durationSettings.timingMode}
-        className="hidden lg:flex"
+        className="flex"
       />
 
-      {/* Mobile Bottom Thumb Navigation Bar */}
+      {/* Mobile Bottom Drawer Navigation Bar (< 768px) */}
       <nav
         aria-label="Mobile studio tabs"
-        className="lg:hidden h-14 bg-[#111318] border-t border-white/10 grid grid-cols-4 shrink-0"
+        className="md:hidden h-12 bg-[#111318] border-t border-white/10 grid grid-cols-4 shrink-0 relative z-40"
       >
         <button
           type="button"
-          onClick={() => handleMobileTabSelect('cues')}
+          onClick={() => handleMobileTabSelect('subtitles')}
           className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[10px] font-medium transition-colors cursor-pointer ${
-            mobileSection === 'cues' ? 'text-[#FF5A1F]' : 'text-[#8E95A5]'
+            mobileDrawerOpen && activeTab === 'subtitles' ? 'text-[#FF5A1F]' : 'text-[#8E95A5]'
           }`}
         >
-          <Captions className="w-5 h-5" />
+          <Captions className="w-4 h-4" />
           <span>Phụ đề</span>
         </button>
 
         <button
           type="button"
-          onClick={() => handleMobileTabSelect('cueEdit')}
+          onClick={() => handleMobileTabSelect('cue')}
           className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[10px] font-medium transition-colors cursor-pointer ${
-            mobileSection === 'cueEdit' ? 'text-[#FF5A1F]' : 'text-[#8E95A5]'
+            mobileDrawerOpen && activeTab === 'cue' ? 'text-[#FF5A1F]' : 'text-[#8E95A5]'
           }`}
         >
-          <SlidersHorizontal className="w-5 h-5" />
-          <span>Sửa từ</span>
+          <Wand2 className="w-4 h-4" />
+          <span>Câu &amp; Từ</span>
         </button>
 
         <button
           type="button"
-          onClick={() => handleMobileTabSelect('style')}
+          onClick={() => handleMobileTabSelect('typography')}
           className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[10px] font-medium transition-colors cursor-pointer ${
-            mobileSection === 'style' ? 'text-[#FF5A1F]' : 'text-[#8E95A5]'
+            mobileDrawerOpen && activeTab === 'typography' ? 'text-[#FF5A1F]' : 'text-[#8E95A5]'
           }`}
         >
-          <Sparkles className="w-5 h-5" />
-          <span>Font &amp; Nền</span>
+          <Type className="w-4 h-4" />
+          <span>Font</span>
         </button>
 
         <button
           type="button"
-          onClick={() => handleMobileTabSelect('timeline')}
+          onClick={() => handleMobileTabSelect('background')}
           className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[10px] font-medium transition-colors cursor-pointer ${
-            mobileSection === 'timeline' ? 'text-[#FF5A1F]' : 'text-[#8E95A5]'
+            mobileDrawerOpen && activeTab === 'background' ? 'text-[#FF5A1F]' : 'text-[#8E95A5]'
           }`}
         >
-          <AudioWaveform className="w-5 h-5" />
-          <span>Timeline</span>
+          <Layers className="w-4 h-4" />
+          <span>Nền</span>
         </button>
       </nav>
 
@@ -2697,7 +2967,17 @@ export default function App() {
         typography={project.typography}
         motion={project.motion}
         background={project.background}
+        customTemplates={customTemplates}
+        defaultNewTemplateId={defaultNewTemplateId}
         onApplyTemplate={handleApplyTemplate}
+        onSaveCurrentAsTemplate={handleSaveAsTemplate}
+        onDeleteCustomTemplate={handleDeleteCustomTemplate}
+        onSetDefaultNewTemplate={handleSetDefaultNewTemplate}
+        onCreateBlankWithTemplate={handleNewBlankProject}
+        onOpenAiDirector={() => {
+          setIsPlaying(false);
+          setAiDirectorOpen(true);
+        }}
         onClose={() => setTemplatesOpen(false)}
       />
 

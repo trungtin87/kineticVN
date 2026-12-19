@@ -1,15 +1,47 @@
 import { StudioProject } from '../types/studio';
 
 const DB_NAME = 'kinetik_studio_db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_AUTOSAVE = 'autosave';
 const STORE_MEDIA = 'media';
+const STORE_PROJECTS = 'projects';
+const STORE_CUSTOM_TEMPLATES = 'custom_templates';
 const CURRENT_KEY = 'current_project';
+const LS_PROJECTS_FALLBACK_KEY = 'hoattu.savedProjects.v1';
+const LS_TEMPLATES_FALLBACK_KEY = 'hoattu.customTemplates.v1';
+const LS_DEFAULT_TEMPLATE_ID_KEY = 'hoattu.defaultNewProjectTemplateId.v1';
 
 export type OfflineMediaSlot = 'voice_audio' | 'bg_video' | 'bg_audio';
 
 const MAX_AUDIO_BYTES = 60 * 1024 * 1024; // 60 MB
 const MAX_BG_VIDEO_BYTES = 160 * 1024 * 1024; // 160 MB
+
+export interface SavedProjectRecord {
+  id: string;
+  name: string;
+  project: StudioProject;
+  audioName?: string | null;
+  cuesCount: number;
+  durationSec: number;
+  aspectRatio: StudioProject['aspectRatio'];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CustomStyleTemplateRecord {
+  id: string;
+  name: string;
+  desc: string;
+  category: 'viral' | 'storytelling' | 'editorial' | 'cinema' | 'tech';
+  swatch: [string, string, string];
+  typography: Partial<StudioProject['typography']>;
+  motion: Partial<StudioProject['motion']>;
+  background: Partial<StudioProject['background']>;
+  effects: Partial<NonNullable<StudioProject['effects']>>;
+  progressBar?: Partial<NonNullable<StudioProject['progressBar']>>;
+  createdAt: number;
+  isCustom: true;
+}
 
 export interface AutosaveSnapshot {
   project: StudioProject;
@@ -48,6 +80,12 @@ function openStudioDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORE_MEDIA)) {
         db.createObjectStore(STORE_MEDIA);
+      }
+      if (!db.objectStoreNames.contains(STORE_PROJECTS)) {
+        db.createObjectStore(STORE_PROJECTS, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_CUSTOM_TEMPLATES)) {
+        db.createObjectStore(STORE_CUSTOM_TEMPLATES, { keyPath: 'id' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -261,4 +299,197 @@ export function parseProjectJsonText(rawText: string): StudioProject {
     throw new Error('File dự án .kinetik.json không đúng định dạng hợp lệ.');
   }
   return candidate;
+}
+
+function readLsJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeLsJson<T>(key: string, value: T): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore quota/private mode errors
+  }
+}
+
+export async function listSavedProjects(): Promise<SavedProjectRecord[]> {
+  try {
+    const db = await openStudioDb();
+    const rows = await new Promise<SavedProjectRecord[]>((resolve, reject) => {
+      const tx = db.transaction(STORE_PROJECTS, 'readonly');
+      const req = tx.objectStore(STORE_PROJECTS).getAll();
+      req.onsuccess = () => resolve((req.result as SavedProjectRecord[]) || []);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return rows.sort((a, b) => b.updatedAt - a.updatedAt);
+  } catch {
+    return readLsJson<SavedProjectRecord[]>(LS_PROJECTS_FALLBACK_KEY, []).sort(
+      (a, b) => b.updatedAt - a.updatedAt
+    );
+  }
+}
+
+export async function saveNamedProject(record: SavedProjectRecord): Promise<boolean> {
+  try {
+    const db = await openStudioDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_PROJECTS, 'readwrite');
+      tx.objectStore(STORE_PROJECTS).put(record);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    return true;
+  } catch {
+    const existing = readLsJson<SavedProjectRecord[]>(LS_PROJECTS_FALLBACK_KEY, []);
+    const next = [record, ...existing.filter((r) => r.id !== record.id)];
+    writeLsJson(LS_PROJECTS_FALLBACK_KEY, next);
+    return true;
+  }
+}
+
+export async function renameSavedProject(id: string, newName: string): Promise<boolean> {
+  const clean = newName.trim();
+  if (!clean) return false;
+  try {
+    const db = await openStudioDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_PROJECTS, 'readwrite');
+      const store = tx.objectStore(STORE_PROJECTS);
+      const getReq = store.get(id);
+      getReq.onsuccess = () => {
+        const rec = getReq.result as SavedProjectRecord | undefined;
+        if (rec) {
+          store.put({
+            ...rec,
+            name: clean,
+            project: { ...rec.project, name: clean },
+            updatedAt: Date.now(),
+          });
+        }
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    return true;
+  } catch {
+    const existing = readLsJson<SavedProjectRecord[]>(LS_PROJECTS_FALLBACK_KEY, []);
+    const next = existing.map((rec) =>
+      rec.id === id
+        ? { ...rec, name: clean, project: { ...rec.project, name: clean }, updatedAt: Date.now() }
+        : rec
+    );
+    writeLsJson(LS_PROJECTS_FALLBACK_KEY, next);
+    return true;
+  }
+}
+
+export async function deleteSavedProject(id: string): Promise<boolean> {
+  try {
+    const db = await openStudioDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_PROJECTS, 'readwrite');
+      tx.objectStore(STORE_PROJECTS).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    return true;
+  } catch {
+    const existing = readLsJson<SavedProjectRecord[]>(LS_PROJECTS_FALLBACK_KEY, []);
+    writeLsJson(
+      LS_PROJECTS_FALLBACK_KEY,
+      existing.filter((r) => r.id !== id)
+    );
+    return true;
+  }
+}
+
+export async function listCustomTemplates(): Promise<CustomStyleTemplateRecord[]> {
+  try {
+    const db = await openStudioDb();
+    const rows = await new Promise<CustomStyleTemplateRecord[]>((resolve, reject) => {
+      const tx = db.transaction(STORE_CUSTOM_TEMPLATES, 'readonly');
+      const req = tx.objectStore(STORE_CUSTOM_TEMPLATES).getAll();
+      req.onsuccess = () => resolve((req.result as CustomStyleTemplateRecord[]) || []);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return rows.sort((a, b) => b.createdAt - a.createdAt);
+  } catch {
+    return readLsJson<CustomStyleTemplateRecord[]>(LS_TEMPLATES_FALLBACK_KEY, []).sort(
+      (a, b) => b.createdAt - a.createdAt
+    );
+  }
+}
+
+export async function saveCustomTemplate(tpl: CustomStyleTemplateRecord): Promise<boolean> {
+  try {
+    const db = await openStudioDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_CUSTOM_TEMPLATES, 'readwrite');
+      tx.objectStore(STORE_CUSTOM_TEMPLATES).put(tpl);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    return true;
+  } catch {
+    const existing = readLsJson<CustomStyleTemplateRecord[]>(LS_TEMPLATES_FALLBACK_KEY, []);
+    const next = [tpl, ...existing.filter((t) => t.id !== tpl.id)];
+    writeLsJson(LS_TEMPLATES_FALLBACK_KEY, next);
+    return true;
+  }
+}
+
+export async function deleteCustomTemplate(id: string): Promise<boolean> {
+  try {
+    const db = await openStudioDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_CUSTOM_TEMPLATES, 'readwrite');
+      tx.objectStore(STORE_CUSTOM_TEMPLATES).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    if (getDefaultNewProjectTemplateId() === id) {
+      setDefaultNewProjectTemplateId(null);
+    }
+    return true;
+  } catch {
+    const existing = readLsJson<CustomStyleTemplateRecord[]>(LS_TEMPLATES_FALLBACK_KEY, []);
+    writeLsJson(
+      LS_TEMPLATES_FALLBACK_KEY,
+      existing.filter((t) => t.id !== id)
+    );
+    if (getDefaultNewProjectTemplateId() === id) {
+      setDefaultNewProjectTemplateId(null);
+    }
+    return true;
+  }
+}
+
+export function getDefaultNewProjectTemplateId(): string | null {
+  try {
+    return localStorage.getItem(LS_DEFAULT_TEMPLATE_ID_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setDefaultNewProjectTemplateId(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(LS_DEFAULT_TEMPLATE_ID_KEY, id);
+    else localStorage.removeItem(LS_DEFAULT_TEMPLATE_ID_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }

@@ -48,7 +48,8 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: ['F'], description: 'Xem toàn màn hình tối ưu (hoặc chạm đúp khung phát)' },
       { keys: ['G'], description: 'Bật / Tắt lưới an toàn & Safe Zone' },
       { keys: ['T'], description: 'Định tâm chữ vào vùng Safe Zone TikTok (9:16)' },
-      { keys: ['1', '2', '3'], description: 'Chuyển tab Câu / Font & Hiệu ứng / Nền động' },
+      { keys: ['1', '4'], description: 'Chuyển tab Lời phụ đề / Câu / Font / Nền' },
+      { keys: ['Ctrl', 'B'], description: 'Thu gọn / Mở panel bên phải (hoặc P)' },
     ],
   },
   {
