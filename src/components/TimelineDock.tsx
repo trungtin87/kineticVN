@@ -458,20 +458,21 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
 
   return (
     <footer
-      className={`h-[136px] md:h-[var(--cao-timeline,10rem)] md:max-h-[48dvh] bg-[#111318] border-t border-white/8 px-2.5 md:px-4 py-1.5 md:py-2 flex flex-col shrink-0 select-none min-w-0 ${className}`}
+      className={`min-h-[136px] h-auto md:h-[var(--cao-timeline,10rem)] md:max-h-[50dvh] bg-[#111318] border-t border-white/8 px-2 md:px-4 py-1.5 md:py-2 flex flex-col shrink-0 select-none min-w-0 ${className}`}
     >
-      {/* Unified Timeline Toolbar (Single Source of Truth for cue edits & audio sync) */}
-      <div className="flex items-center justify-between gap-2 pb-1.5 text-[11px] min-w-0">
-        <div className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] min-w-0 flex-1 py-0.5">
+      {/* Unified Timeline Toolbar — wraps cleanly with compact icons & short labels so nothing is clipped */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pb-1.5 text-[11px] min-w-0">
+        <div className="flex flex-wrap items-center gap-1 min-w-0">
           {onAddCue && (
             <button
               type="button"
               onClick={onAddCue}
               title="Thêm câu phụ đề mới ở cuối (phím N)"
-              className="px-2 py-1 bg-[#171A21] hover:bg-[#222735] border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              aria-label="Thêm câu mới"
+              className="px-1.5 sm:px-2 py-1 bg-[#171A21] hover:bg-[#222735] border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
             >
-              <Plus className="w-3 h-3 text-[#34D399]" />
-              <span>Thêm câu</span>
+              <Plus className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+              <span className="hidden sm:inline">Thêm</span>
             </button>
           )}
           {onDuplicateCue && (
@@ -480,10 +481,11 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
               disabled={!activeTargetCue}
               onClick={() => activeTargetCue && onDuplicateCue(activeTargetCue.id)}
               title="Nhân bản câu đang chọn"
-              className="px-2 py-1 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+              aria-label="Nhân bản câu"
+              className="px-1.5 sm:px-2 py-1 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
             >
-              <Copy className="w-3 h-3 text-[#CBD5E1]" />
-              <span className="hidden sm:inline">Nhân bản</span>
+              <Copy className="w-3.5 h-3.5 text-[#CBD5E1] shrink-0" />
+              <span className="hidden lg:inline">Bản sao</span>
             </button>
           )}
           {onSplitCue && (
@@ -492,10 +494,11 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
               disabled={!canSplit}
               onClick={() => activeTargetCue && onSplitCue(activeTargetCue.id)}
               title="Tách câu tại vị trí kim phát (phím S)"
-              className="px-2 py-1 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+              aria-label="Tách câu"
+              className="px-1.5 sm:px-2 py-1 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
             >
-              <Scissors className="w-3 h-3 text-[#FF5A1F]" />
-              <span>Tách câu</span>
+              <Scissors className="w-3.5 h-3.5 text-[#FF5A1F] shrink-0" />
+              <span className="hidden sm:inline">Tách</span>
             </button>
           )}
           {onMergeNextCue && (
@@ -504,15 +507,16 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
               disabled={!canMerge}
               onClick={() => activeTargetCue && onMergeNextCue(activeTargetCue.id)}
               title="Gộp câu đang chọn với câu kế tiếp (phím J)"
-              className="px-2 py-1 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+              aria-label="Gộp câu sau"
+              className="px-1.5 sm:px-2 py-1 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
             >
-              <Combine className="w-3 h-3 text-[#38BDF8]" />
-              <span className="hidden sm:inline">Gộp câu sau</span>
+              <Combine className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+              <span className="hidden lg:inline">Gộp</span>
             </button>
           )}
 
           {(onSyncCuesWithAudio || onShiftCuesOffset || onStretchCuesTempo) && cues.length > 0 && (
-            <span className="w-px h-4 bg-white/10 mx-0.5 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline-block w-px h-4 bg-white/10 mx-0.5 shrink-0" aria-hidden="true" />
           )}
 
           {onSyncCuesWithAudio && cues.length > 0 && (() => {
@@ -523,10 +527,11 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
                 onClick={onSyncCuesWithAudio}
                 title={
                   isAudioSynced
-                    ? 'Luôn lấy Audio làm chuẩn duy nhất để căn chỉnh chữ và word-timing'
+                    ? 'Đồng bộ chữ theo Audio — lấy Audio làm chuẩn duy nhất để căn chỉnh word-timing'
                     : 'Chưa có Audio giọng nói — tạm ước lượng thời lượng từng câu theo độ dài chữ'
                 }
-                className={`px-2 py-1 rounded border flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                aria-label={isAudioSynced ? 'Đồng bộ chữ theo Audio' : 'Ước lượng nhịp từ chữ'}
+                className={`px-1.5 sm:px-2 py-1 rounded border flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                   justSyncedAudio
                     ? 'bg-[#34D399]/18 border-[#34D399]/60 text-[#6EE7B7]'
                     : isAudioSynced && audioSyncNeedsSync
@@ -535,18 +540,24 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
                 }`}
               >
                 {justSyncedAudio ? (
-                  <Check className="w-3 h-3 text-[#34D399]" />
+                  <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
                 ) : (
-                  <RefreshCw className="w-3 h-3 text-[#38BDF8]" />
+                  <RefreshCw className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
                 )}
-                <span>
-                  {justSyncedAudio
-                    ? isAudioSynced
-                      ? 'Đã cân theo Audio'
-                      : 'Đã ước lượng nhịp'
-                    : isAudioSynced
-                    ? 'Đồng bộ chữ theo Audio'
-                    : 'Ước lượng nhịp từ chữ'}
+                <span className="text-[10px] sm:text-[11px]">
+                  {justSyncedAudio ? (
+                    isAudioSynced ? 'Đã khớp' : 'Đã ước'
+                  ) : isAudioSynced ? (
+                    <>
+                      <span className="md:hidden">Khớp</span>
+                      <span className="hidden md:inline">Khớp Audio</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="md:hidden">Nhịp</span>
+                      <span className="hidden md:inline">Ước nhịp</span>
+                    </>
+                  )}
                 </span>
                 {!justSyncedAudio && isAudioSynced && audioSyncNeedsSync && (
                   <span className="text-[10px] font-mono-tabular px-1 rounded bg-[#38BDF8]/25 text-[#BAE6FD]">
@@ -588,7 +599,7 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
                 title="Thu gọn nhịp chữ nhanh hơn 8% (chỉ áp dụng khi chưa có Audio riêng)"
                 className="px-1.5 py-1 bg-[#171A21] hover:bg-[#222735] border border-white/10 rounded text-[10px] font-mono-tabular text-[#B6BDCB] hover:text-white cursor-pointer whitespace-nowrap shrink-0"
               >
-                Thu -8%
+                -8%
               </button>
               <button
                 type="button"
@@ -596,7 +607,7 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
                 title="Kéo giãn nhịp chữ chậm lại +8% (chỉ áp dụng khi chưa có Audio riêng)"
                 className="px-1.5 py-1 bg-[#171A21] hover:bg-[#38BDF8]/18 border border-[#38BDF8]/30 rounded text-[10px] font-mono-tabular text-[#BAE6FD] hover:text-white cursor-pointer whitespace-nowrap shrink-0"
               >
-                Giãn +8%
+                +8%
               </button>
             </>
           )}
@@ -604,11 +615,13 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
           {!hasCustomVoiceAudio && cues.length > 0 && (
             onQuickUploadAudio ? (
               <label
-                title="Bấm để tải file giọng nói Audio lên và khóa chuẩn đồng bộ"
-                className="ml-1 px-2 py-0.5 rounded bg-amber-500/12 hover:bg-amber-500/20 border border-amber-400/35 text-[10px] text-amber-200 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                title="Đang ước lượng thời gian theo chữ — bấm để tải file giọng nói Audio và khóa chuẩn đồng bộ"
+                className="px-1.5 sm:px-2 py-0.5 rounded bg-amber-500/12 hover:bg-amber-500/20 border border-amber-400/35 text-[10px] text-amber-200 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Music className="w-3 h-3 text-amber-300 shrink-0" />
-                <span>Đang ước lượng thời gian theo chữ — tải Audio để khóa chuẩn</span>
+                <span className="sm:hidden">Audio</span>
+                <span className="hidden sm:inline xl:hidden">Chưa Audio · Tải</span>
+                <span className="hidden xl:inline">Ước lượng theo chữ · Tải Audio</span>
                 <input
                   type="file"
                   accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
@@ -621,20 +634,25 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
                 />
               </label>
             ) : (
-              <span className="ml-1 px-2 py-0.5 rounded bg-amber-500/12 border border-amber-400/30 text-[10px] text-amber-200 whitespace-nowrap shrink-0">
-                Đang ước lượng thời gian theo chữ — tải Audio để khóa chuẩn
+              <span
+                title="Đang ước lượng thời gian theo chữ — tải Audio để khóa chuẩn"
+                className="px-1.5 sm:px-2 py-0.5 rounded bg-amber-500/12 border border-amber-400/30 text-[10px] text-amber-200 flex items-center gap-1 whitespace-nowrap shrink-0"
+              >
+                <Music className="w-3 h-3 text-amber-300 shrink-0" />
+                <span>Chưa Audio</span>
               </span>
             )
           )}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1 shrink-0 ml-auto">
           <button
             type="button"
             onClick={() => datThuPhong(thuPhong / BUOC_THU_PHONG)}
             disabled={thuPhong <= 1.0001}
             title="Thu nhỏ timeline (phím -)"
-            className="p-1 pointer-coarse:p-2 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] cursor-pointer disabled:cursor-not-allowed transition-colors"
+            aria-label="Thu nhỏ timeline"
+            className="p-1 pointer-coarse:p-1.5 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] cursor-pointer disabled:cursor-not-allowed transition-colors"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
@@ -649,14 +667,15 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
               datThuPhong(Math.exp((Number(e.target.value) / 1000) * Math.log(thuPhongToiDa)))
             }
             aria-label="Mức zoom timeline"
-            className="w-14 sm:w-20 accent-[#FF5A1F] cursor-pointer"
+            className="w-12 sm:w-16 accent-[#FF5A1F] cursor-pointer"
           />
           <button
             type="button"
             onClick={() => datThuPhong(thuPhong * BUOC_THU_PHONG)}
             disabled={thuPhong >= thuPhongToiDa - 0.0001}
             title="Phóng to timeline (phím +)"
-            className="p-1 pointer-coarse:p-2 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] cursor-pointer disabled:cursor-not-allowed transition-colors"
+            aria-label="Phóng to timeline"
+            className="p-1 pointer-coarse:p-1.5 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] cursor-pointer disabled:cursor-not-allowed transition-colors"
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
@@ -665,7 +684,8 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
             onClick={phongToiCauDangChon}
             disabled={!activeTargetCue}
             title="Phóng vào câu đang chọn"
-            className="p-1 pointer-coarse:p-2 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] cursor-pointer disabled:cursor-not-allowed transition-colors"
+            aria-label="Phóng vào câu đang chọn"
+            className="p-1 pointer-coarse:p-1.5 bg-[#171A21] hover:bg-[#222735] disabled:opacity-35 border border-white/10 rounded text-[#E2E5EC] cursor-pointer disabled:cursor-not-allowed transition-colors"
           >
             <Crosshair className="w-3.5 h-3.5 text-[#FF5A1F]" />
           </button>
@@ -673,10 +693,11 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
             type="button"
             onClick={() => datThuPhong(1)}
             title="Vừa khung hình (Fit · phím 0)"
-            className="px-2 py-1 pointer-coarse:py-2 bg-[#171A21] hover:bg-[#222735] border border-white/10 rounded text-[10px] font-medium text-[#E2E5EC] flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+            aria-label="Vừa khung hình"
+            className="px-1.5 py-1 pointer-coarse:py-1.5 bg-[#171A21] hover:bg-[#222735] border border-white/10 rounded text-[10px] font-medium text-[#E2E5EC] flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
           >
-            <Maximize2 className="w-3 h-3 text-[#38BDF8]" />
-            <span className="hidden sm:inline">Fit</span>
+            <Maximize2 className="w-3 h-3 text-[#38BDF8] shrink-0" />
+            <span className="hidden lg:inline">Fit</span>
             <span className="font-mono-tabular text-[#9BA3B4]">
               ×{thuPhong < 10 ? thuPhong.toFixed(1) : Math.round(thuPhong)}
             </span>
@@ -687,7 +708,7 @@ export const TimelineDock: React.FC<TimelineDockProps> = ({
       <div
         ref={cuonRef}
         onScroll={luuZoomTheoDuAn}
-        className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden [scrollbar-width:thin]"
+        className="flex-1 min-h-[72px] overflow-x-auto overflow-y-hidden [scrollbar-width:thin]"
       >
       <div
         ref={trackRef}

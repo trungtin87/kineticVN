@@ -606,6 +606,21 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </button>
           );
         })}
+
+        {onOpenTemplatesModal && (
+          <>
+            <div className="w-5 h-px bg-white/10 my-0.5" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={onOpenTemplatesModal}
+              title="Mẫu Style 1-Click & Gợi ý tự động"
+              aria-label="Mẫu Style"
+              className="w-8 h-8 flex items-center justify-center rounded-md text-[#FF7A48] hover:text-[#FF9670] hover:bg-[#FF5A1F]/12 border border-transparent transition-colors cursor-pointer"
+            >
+              <Palette className="w-4 h-4" />
+            </button>
+          </>
+        )}
       </aside>
     );
   }
@@ -614,61 +629,81 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     <aside
       className={`w-full md:w-[var(--rong-phai,368px)] md:max-w-[46vw] bg-[#111318] md:border-l border-white/8 flex flex-col shrink-0 min-h-0 ${className}`}
     >
-      {/* Inspector Tab Switcher (4 Unified Tabs + Collapse/Close Control) */}
+      {/* Unified Panel Tab Switcher (Single Navigation Source: Phụ đề, Câu & Từ, Font, Nền, Mẫu) */}
       <div className="p-1.5 border-b border-white/8 flex items-center gap-1 bg-[#0E1015] shrink-0">
-        <div className="flex-1 min-w-0 grid grid-cols-4 gap-0.5">
+        <div
+          className={`flex-1 min-w-0 grid gap-0.5 ${
+            onOpenTemplatesModal ? 'grid-cols-5' : 'grid-cols-4'
+          }`}
+        >
           <button
             type="button"
             onClick={() => onTabChange('subtitles')}
             title="Lời phụ đề & Nhập nhanh (phím 1)"
-            className={`px-1 py-1.5 text-[11px] font-medium rounded-md flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
+            aria-label="Lời phụ đề"
+            className={`px-0.5 py-1.5 text-[10px] font-medium rounded-md flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer min-w-0 ${
               activeTab === 'subtitles'
                 ? 'bg-[#1D212B] text-[#F4F5F7]'
                 : 'text-[#8E95A5] hover:text-[#F4F5F7]'
             }`}
           >
             <Captions className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Phụ đề</span>
+            <span className="truncate max-w-full leading-tight">Phụ đề</span>
           </button>
           <button
             type="button"
             onClick={() => onTabChange('cue')}
             title="Sửa Câu & Nhấn từ (phím 2)"
-            className={`px-1 py-1.5 text-[11px] font-medium rounded-md flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
+            aria-label="Câu & Từ"
+            className={`px-0.5 py-1.5 text-[10px] font-medium rounded-md flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer min-w-0 ${
               activeTab === 'cue'
                 ? 'bg-[#1D212B] text-[#F4F5F7]'
                 : 'text-[#8E95A5] hover:text-[#F4F5F7]'
             }`}
           >
             <Wand2 className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Câu &amp; Từ</span>
+            <span className="truncate max-w-full leading-tight">Câu &amp; Từ</span>
           </button>
           <button
             type="button"
             onClick={() => onTabChange('typography')}
             title="Font & Motion (phím 3)"
-            className={`px-1 py-1.5 text-[11px] font-medium rounded-md flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
+            aria-label="Font & Motion"
+            className={`px-0.5 py-1.5 text-[10px] font-medium rounded-md flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer min-w-0 ${
               activeTab === 'typography'
                 ? 'bg-[#1D212B] text-[#F4F5F7]'
                 : 'text-[#8E95A5] hover:text-[#F4F5F7]'
             }`}
           >
             <Type className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Font</span>
+            <span className="truncate max-w-full leading-tight">Font</span>
           </button>
           <button
             type="button"
             onClick={() => onTabChange('background')}
             title="Nền động & Video (phím 4)"
-            className={`px-1 py-1.5 text-[11px] font-medium rounded-md flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
+            aria-label="Nền động"
+            className={`px-0.5 py-1.5 text-[10px] font-medium rounded-md flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer min-w-0 ${
               activeTab === 'background'
                 ? 'bg-[#1D212B] text-[#F4F5F7]'
                 : 'text-[#8E95A5] hover:text-[#F4F5F7]'
             }`}
           >
             <Layers className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Nền</span>
+            <span className="truncate max-w-full leading-tight">Nền</span>
           </button>
+          {onOpenTemplatesModal && (
+            <button
+              type="button"
+              onClick={onOpenTemplatesModal}
+              title="Mẫu Style 1-Click & Gợi ý tự động"
+              aria-label="Mẫu Style"
+              className="px-0.5 py-1.5 text-[10px] font-medium rounded-md flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer min-w-0 text-[#FF7A48] hover:text-[#FF9670] hover:bg-[#FF5A1F]/10"
+            >
+              <Palette className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate max-w-full leading-tight">Mẫu</span>
+            </button>
+          )}
         </div>
 
         {onToggleCollapse && (

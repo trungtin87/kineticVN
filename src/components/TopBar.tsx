@@ -3,7 +3,6 @@ import {
   CloudDownload,
   Download,
   Keyboard,
-  Palette,
   PanelRightClose,
   PanelRightOpen,
   Redo2,
@@ -68,8 +67,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onRenameProject,
   onDeleteProject,
   onSaveAsTemplate,
-  activeTab,
-  onTabChange,
   isPanelOpen = true,
   onTogglePanel,
   aspectRatio,
@@ -82,7 +79,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onExportProjectJson,
   onImportProjectJson,
   onOpenImport,
-  onOpenTemplates,
   onResetDemo,
   onOpenExport,
   onOpenShortcuts,
@@ -108,16 +104,16 @@ export const TopBar: React.FC<TopBarProps> = ({
   const exportSummary = `${spec.width}×${spec.height} · ${exportFps}fps`;
 
   return (
-    <header className="h-[calc(3rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] md:h-14 md:pt-0 px-2.5 md:px-4 bg-[#111318] border-b border-white/8 flex items-center justify-between gap-2 md:gap-4 shrink-0 min-w-0">
-      {/* Zone 1: Brand + Project Menu (Offline Library, Blank Project, Save Template) */}
-      <div className="flex items-center gap-2 min-w-0 shrink-0">
-        <div className="flex items-center gap-2 shrink-0">
+    <header className="min-h-[calc(3rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] md:min-h-[3.25rem] md:pt-0 py-1.5 px-2 md:px-3.5 bg-[#111318] border-b border-white/8 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 shrink-0 min-w-0">
+      {/* Zone 1: Brand + Project Menu */}
+      <div className="flex items-center gap-1.5 min-w-0 shrink">
+        <div className="flex items-center gap-1.5 shrink-0" title="Hoạt Tự">
           <img
             src={`${import.meta.env.BASE_URL}assets/aistudio/file_00000000bf188211bf463903466f8fc8_93b63c53.png`}
             alt="Logo Hoạt Tự"
-            className="w-7 h-7 lg:w-8 lg:h-8 rounded-full object-cover border border-white/15 bg-black shrink-0"
+            className="w-7 h-7 rounded-full object-cover border border-white/15 bg-black shrink-0"
           />
-          <span className="font-display text-sm lg:text-base font-bold tracking-tight text-[#F4F5F7] whitespace-nowrap shrink-0 hidden sm:inline">
+          <span className="font-display text-sm font-bold tracking-tight text-[#F4F5F7] whitespace-nowrap shrink-0 hidden sm:inline">
             Hoạt Tự
           </span>
         </div>
@@ -144,75 +140,17 @@ export const TopBar: React.FC<TopBarProps> = ({
         />
       </div>
 
-      {/* Zone 2: Clean Desktop Workspace Navigation */}
-      <nav className="hidden lg:flex items-center gap-4 xl:gap-5 min-w-0" aria-label="Studio workspace sections">
-        <button
-          type="button"
-          onClick={() => onTabChange('subtitles')}
-          className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-            isPanelOpen && activeTab === 'subtitles'
-              ? 'text-[#F4F5F7] border-[#FF5A1F]'
-              : 'text-[#8E95A5] border-transparent hover:text-[#F4F5F7]'
-          }`}
-        >
-          Lời phụ đề
-        </button>
-        <button
-          type="button"
-          onClick={() => onTabChange('cue')}
-          className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-            isPanelOpen && activeTab === 'cue'
-              ? 'text-[#F4F5F7] border-[#FF5A1F]'
-              : 'text-[#8E95A5] border-transparent hover:text-[#F4F5F7]'
-          }`}
-        >
-          Câu &amp; Từ
-        </button>
-        <button
-          type="button"
-          onClick={() => onTabChange('typography')}
-          className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-            isPanelOpen && activeTab === 'typography'
-              ? 'text-[#F4F5F7] border-[#FF5A1F]'
-              : 'text-[#8E95A5] border-transparent hover:text-[#F4F5F7]'
-          }`}
-        >
-          Font &amp; Motion
-        </button>
-        <button
-          type="button"
-          onClick={() => onTabChange('background')}
-          className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
-            isPanelOpen && activeTab === 'background'
-              ? 'text-[#F4F5F7] border-[#FF5A1F]'
-              : 'text-[#8E95A5] border-transparent hover:text-[#F4F5F7]'
-          }`}
-        >
-          Nền động
-        </button>
-        {onOpenTemplates && (
-          <button
-            type="button"
-            onClick={onOpenTemplates}
-            className="text-sm font-medium text-[#FF7A48] hover:text-[#FF9670] whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent transition-colors cursor-pointer flex items-center gap-1.5"
-          >
-            <Palette className="w-3.5 h-3.5" />
-            <span>Mẫu Style</span>
-          </button>
-        )}
-      </nav>
-
-      {/* Zone 3: Undo/Redo, Ratio, Utilities & Export CTA with spec summary */}
-      <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
+      {/* Zone 2: Undo/Redo, Ratio, Compact Icon Utilities & Export CTA */}
+      <div className="flex flex-wrap items-center justify-end gap-1 lg:gap-1.5 shrink-0 max-w-full">
         {(onUndo || onRedo) && (
-          <div className="flex items-center bg-[#181B23] border border-white/10 rounded-md p-0.5">
+          <div className="flex items-center bg-[#181B23] border border-white/10 rounded-md p-0.5 shrink-0">
             <button
               type="button"
               disabled={!canUndo}
               onClick={onUndo}
               title="Hoàn tác (Ctrl+Z / Cmd+Z)"
               aria-label="Hoàn tác"
-              className="p-1.5 text-[#9BA3B4] hover:text-white disabled:opacity-30 rounded transition-colors cursor-pointer disabled:cursor-not-allowed"
+              className="p-1 text-[#9BA3B4] hover:text-white disabled:opacity-30 rounded transition-colors cursor-pointer disabled:cursor-not-allowed"
             >
               <Undo2 className="w-3.5 h-3.5" />
             </button>
@@ -222,7 +160,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               onClick={onRedo}
               title="Làm lại (Ctrl+Y / Ctrl+Shift+Z)"
               aria-label="Làm lại"
-              className="p-1.5 text-[#9BA3B4] hover:text-white disabled:opacity-30 rounded transition-colors cursor-pointer disabled:cursor-not-allowed"
+              className="p-1 text-[#9BA3B4] hover:text-white disabled:opacity-30 rounded transition-colors cursor-pointer disabled:cursor-not-allowed"
             >
               <Redo2 className="w-3.5 h-3.5" />
             </button>
@@ -233,7 +171,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           value={aspectRatio}
           onChange={(e) => onAspectRatioChange(e.target.value as AspectRatioId)}
           aria-label="Tỉ lệ khung hình"
-          className="bg-[#181B23] text-xs font-medium text-[#E2E5EC] border border-white/10 rounded-md px-2 py-1.5 lg:py-2 focus:outline-none focus:border-[#FF5A1F] cursor-pointer whitespace-nowrap shrink-0"
+          className="bg-[#181B23] text-[11px] lg:text-xs font-medium text-[#E2E5EC] border border-white/10 rounded-md px-1.5 py-1 focus:outline-none focus:border-[#FF5A1F] cursor-pointer whitespace-nowrap shrink-0"
         >
           {(Object.keys(ASPECT_RATIOS) as AspectRatioId[]).map((key) => (
             <option key={key} value={key}>
@@ -252,7 +190,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 : 'Đang ngoại tuyến — Xem trạng thái lưu trên máy'
             }
             aria-label="Chế độ ngoại tuyến"
-            className={`hidden sm:flex p-2 min-w-[34px] min-h-[34px] items-center justify-center rounded-md border transition-colors cursor-pointer shrink-0 ${
+            className={`hidden sm:flex p-1.5 min-w-[30px] min-h-[30px] items-center justify-center rounded-md border transition-colors cursor-pointer shrink-0 ${
               isOnline
                 ? 'border-transparent text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5'
                 : 'border-amber-400/40 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
@@ -274,7 +212,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onOpenProjectSettings}
             title="Cài đặt Dự án & Thời lượng Video"
             aria-label="Cài đặt Dự án"
-            className="hidden sm:flex p-2 text-[#CBD5E1] hover:text-white hover:bg-white/6 rounded-md transition-colors cursor-pointer shrink-0"
+            className="hidden sm:flex p-1.5 min-w-[30px] min-h-[30px] items-center justify-center text-[#CBD5E1] hover:text-white hover:bg-white/6 rounded-md transition-colors cursor-pointer shrink-0"
           >
             <Settings2 className="w-4 h-4 text-[#34D399]" />
           </button>
@@ -286,21 +224,9 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onOpenShortcuts}
             title="Hệ thống phím tắt (?)"
             aria-label="Phím tắt hệ thống"
-            className="hidden md:flex p-2 text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5 rounded-md transition-colors cursor-pointer shrink-0"
+            className="hidden md:flex p-1.5 min-w-[30px] min-h-[30px] items-center justify-center text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5 rounded-md transition-colors cursor-pointer shrink-0"
           >
             <Keyboard className="w-4 h-4" />
-          </button>
-        )}
-
-        {onOpenTemplates && (
-          <button
-            type="button"
-            onClick={onOpenTemplates}
-            title="Mẫu Style 1-Click & Gợi ý tự động"
-            aria-label="Mẫu Style"
-            className="lg:hidden p-2 text-[#FF7A48] hover:text-white hover:bg-white/5 rounded-md transition-colors cursor-pointer shrink-0"
-          >
-            <Palette className="w-4 h-4" />
           </button>
         )}
 
@@ -315,7 +241,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             }
             aria-label={isPanelOpen ? 'Thu gọn panel bên phải' : 'Mở panel bên phải'}
             aria-pressed={isPanelOpen}
-            className={`hidden md:flex p-2 min-w-[34px] min-h-[34px] items-center justify-center rounded-md border transition-colors cursor-pointer shrink-0 ${
+            className={`hidden md:flex p-1.5 min-w-[30px] min-h-[30px] items-center justify-center rounded-md border transition-colors cursor-pointer shrink-0 ${
               isPanelOpen
                 ? 'border-white/10 bg-[#181B23] text-[#F4F5F7] hover:bg-[#222733]'
                 : 'border-transparent text-[#8E95A5] hover:text-[#F4F5F7] hover:bg-white/5'
@@ -333,12 +259,16 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onOpenExport}
           title={`Xuất Video (${exportSummary} · MP4 / ProRes 4444 Alpha)`}
-          className="px-3 lg:px-3.5 py-1.5 min-h-[36px] bg-[#FF5A1F] hover:bg-[#E84D14] text-white rounded-md flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          aria-label="Xuất Video"
+          className="px-2 sm:px-2.5 lg:px-3 py-1 min-h-[30px] lg:min-h-[32px] bg-[#FF5A1F] hover:bg-[#E84D14] text-white rounded-md flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
           <span className="flex flex-col items-start leading-none">
-            <span className="text-xs font-semibold">Xuất Video</span>
-            <span className="hidden xl:block text-[9px] text-white/80 font-mono-tabular mt-0.5">
+            <span className="text-[11px] lg:text-xs font-semibold">
+              <span className="sm:hidden">Xuất</span>
+              <span className="hidden sm:inline">Xuất Video</span>
+            </span>
+            <span className="hidden 2xl:block text-[9px] text-white/80 font-mono-tabular mt-0.5">
               {exportSummary}
             </span>
           </span>
